@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>格仔記事簿</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+    .font-mono-num {
+      font-family: 'IBM Plex Mono', 'Inter', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* 最左邊類別直欄字 */
+    .vertical-cat-text {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      letter-spacing: 0.08em;
+    }
+    /* 超淺灰間條底 */
+    .row-stripe-even {
+      background-color: #ffffff;
+    }
+    .row-stripe-odd {
+      background-color: #f7f8fa;
+    }
+    /* 俐落捲軸 */
+    .grid-scroll::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .grid-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-top: 1px solid #e2e8f0;
+      border-left: 1px solid #e2e8f0;
+    }
+    .grid-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 2px;
+    }
+    .grid-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* 拖曳狀態 */
+    .cell-drop-target {
+      background-color: #e0f2fe !important;
+      box-shadow: inset 0 0 0 2px #0284c7;
+    }
+    .card-dragging {
+      opacity: 0.45;
+      outline: 1px dashed #0284c7;
+    }
+    .card-drag-over {
+      border-top: 2px solid #0284c7 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
+
+  <!-- 頂部導覽列：記事簿 / 完成 / 連結 + 約會 + 日期 -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-300 px-3 sm:px-4 py-2">
+    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="font-bold text-sm sm:text-base tracking-tight text-slate-950">格仔記事簿</span>
+
+        <nav class="inline-flex rounded-sm border border-slate-300 bg-slate-100 p-0.5">
+          <button
+            id="tab-board"
+            type="button"
+            onclick="switchTab('board')"
+            class="px-3 py-1 rounded-sm text-xs font-bold bg-slate-900 text-white transition cursor-pointer"
+          >記事簿</button>
+          <button
+            id="tab-done"
+            type="button"
+            onclick="switchTab('done')"
+            class="inline-flex items-center gap-1 px-3 py-1 rounded-sm text-xs font-semibold text-slate-700 hover:text-slate-950 transition cursor-pointer"
+          >
+            <span>完成</span>
+            <span id="header-done-count" class="font-mono-num px-1.5 py-0.2 rounded-sm bg-slate-200 text-slate-800 text-[11px] font-bold">0</span>
+          </button>
+          <button
+            id="tab-links"
+            type="button"
+            onclick="switchTab('links')"
+            class="px-3 py-1 rounded-sm text-xs font-semibold text-slate-700 hover:text-slate-950 transition cursor-pointer"
+          >連結</button>
+        </nav>
+
+        <span
+          id="db-status-badge"
+          class="font-mono-num px-2 py-0.5 rounded-sm border border-slate-300 bg-slate-100 text-slate-700 text-[11px] font-bold select-none"
+        >DB</span>
+      </div>
+
+      <div id="board-top-actions" class="flex items-center gap-1.5">
+        <div
+          id="board-done-dropzone"
+          ondragover="handleDoneZoneDragOver(event)"
+          ondragleave="handleDoneZoneDragLeave(event)"
+          ondrop="handleDoneZoneDrop(event)"
+          class="px-2.5 py-1 rounded-sm border border-dashed border-emerald-500 bg-emerald-50/70 text-emerald-900 text-xs font-bold select-none transition"
+        >拖入完成</div>
+        <button
+          type="button"
+          onclick="openMeetModal()"
+          class="px-3 py-1 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
+        >+ 約會</button>
+        <button
+          type="button"
+          onclick="addRightDate()"
+          class="px-3 py-1 rounded-sm bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs font-bold transition cursor-pointer"
+        >+ 日期</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 輕量狀態列 -->
+  <div id="status-bar" class="fixed bottom-3 right-3 z-50 hidden rounded-sm bg-slate-900 text-white px-3 py-1.5 text-xs font-mono-num font-semibold shadow-lg"></div>
+
+  <!-- 分頁 1：記事簿主矩陣 -->
+  <main id="page-board" class="flex-1 flex flex-col max-w-[1920px] w-full mx-auto p-2.5 sm:p-3">
+    <div class="flex-1 rounded-sm border border-slate-300 bg-white overflow-hidden flex min-h-[560px]">
+      <!-- 最左邊窄直欄：7 個固定類別 -->
+      <div class="w-10 sm:w-11 shrink-0 border-r border-slate-300 bg-slate-100 flex flex-col z-10">
+        <!-- 左上角對應頂層日記列 -->
+        <div class="h-24 sm:h-28 border-b border-slate-300 bg-slate-200/80 flex items-center justify-center">
+          <span class="vertical-cat-text text-[11px] font-bold text-slate-800 select-none">日記</span>
+        </div>
+        <div id="left-categories" class="flex-1 flex flex-col divide-y divide-slate-300"></div>
+      </div>
+
+      <!-- 右側由左至右延伸的日記與格仔區 -->
+      <div id="grid-scroller" class="flex-1 overflow-x-auto grid-scroll bg-white">
+        <div class="min-w-max flex flex-col">
+          <!-- 頂層：由左至右排列的日期與日記格 -->
+          <div id="top-diary-row" class="h-24 sm:h-28 flex border-b border-slate-300 bg-slate-50"></div>
+          <!-- 下方：7 類別 × 日期格仔 -->
+          <div id="grid-body" class="flex-1 flex flex-col divide-y divide-slate-300"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 分頁 2：完成列表頁（可點「復活」揀跟進日期與類別做後續安排） -->
+  <main id="page-done" class="hidden flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5">
+    <div class="rounded-sm border border-slate-300 bg-white p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h1 class="text-base font-bold text-slate-950">完成</h1>
+        <button
+          type="button"
+          onclick="clearAllDone()"
+          class="px-2.5 py-1 rounded-sm border border-slate-300 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer"
+        >清空</button>
+      </div>
+      <div id="done-list-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </div>
+  </main>
+
+  <!-- 分頁 3：有用連結快捷按鈕頁 -->
+  <main id="page-links" class="hidden flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5">
+    <div class="rounded-sm border border-slate-300 bg-white p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h1 class="text-base font-bold text-slate-950">連結</h1>
+      </div>
+
+      <form onsubmit="handleAddLink(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-sm border border-slate-200 bg-[#f7f8fa]">
+        <div class="sm:col-span-3">
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">名稱</label>
+          <input
+            id="new-link-name"
+            type="text"
+            required
+            class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+          />
+        </div>
+        <div class="sm:col-span-5">
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">網址</label>
+          <input
+            id="new-link-url"
+            type="text"
+            required
+            class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+          />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">類別</label>
+          <select
+            id="new-link-cat"
+            class="w-full rounded-sm border border-slate-300 bg-white px-2 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+          >
+            <option value="常用">常用</option>
+            <option value="做圖">做圖</option>
+            <option value="批改圖">批改圖</option>
+            <option value="做文件">做文件</option>
+            <option value="提醒/聯絡">提醒/聯絡</option>
+            <option value="落單補料">落單補料</option>
+            <option value="出貨/收貨">出貨/收貨</option>
+            <option value="私人事務">私人事務</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2 flex items-end">
+          <button
+            type="submit"
+            class="w-full py-1.5 px-3 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+          >+ 連結</button>
+        </div>
+      </form>
+
+      <div id="links-buttons-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
+    </div>
+  </main>
+
+  <!-- 彈窗 1：+ 約會 -->
+  <div id="meet-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h2 class="text-sm font-bold text-slate-950">+ 約會</h2>
+        <button type="button" onclick="closeMeetModal()" class="text-xs font-bold text-slate-500 hover:text-slate-900 px-1.5 py-0.5 cursor-pointer">關</button>
+      </div>
+
+      <form onsubmit="handleSaveMeet(event)" class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">內容 / 對象</label>
+          <input
+            id="meet-title"
+            type="text"
+            required
+            class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">日期</label>
+            <input
+              id="meet-date"
+              type="date"
+              required
+              class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-slate-900 focus:outline-none focus:border-slate-900"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">類別</label>
+            <select
+              id="meet-cat"
+              class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+            ></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">時間</label>
+            <input
+              id="meet-time"
+              type="time"
+              class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-slate-900 focus:outline-none focus:border-slate-900"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">備註</label>
+            <input
+              id="meet-note"
+              type="text"
+              class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+            />
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200">
+          <button
+            type="button"
+            onclick="closeMeetModal()"
+            class="px-3 py-1.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+          >取消</button>
+          <button
+            type="submit"
+            class="px-4 py-1.5 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+          >儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 彈窗 2：+ 日曆（只為使用者點選嘅嗰張格仔開 Google Calendar 預填連結） -->
+  <div id="gcal-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h2 class="text-sm font-bold text-slate-950">+ 日曆</h2>
+        <button type="button" onclick="closeGCalModal()" class="text-xs font-bold text-slate-500 hover:text-slate-900 px-1.5 py-0.5 cursor-pointer">關</button>
+      </div>
+
+      <form onsubmit="handleConfirmGCal(event)" class="space-y-3">
+        <input type="hidden" id="gcal-card-id" />
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">標題</label>
+          <input
+            id="gcal-title"
+            type="text"
+            required
+            class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">日期</label>
+            <input
+              id="gcal-date"
+              type="date"
+              required
+              class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-slate-900 focus:outline-none focus:border-slate-900"
+            />
+          </div>
+          <div class="flex items-end pb-1.5">
+            <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 cursor-pointer select-none">
+              <input id="gcal-allday" type="checkbox" onchange="toggleGCalTimeFields()" class="accent-slate-900" />
+              <span>全天</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="gcal-time-fields" class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">開始</label>
+            <input
+              id="gcal-start"
+              type="time"
+              value="10:00"
+              class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-slate-900 focus:outline-none focus:border-slate-900"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">結束</label>
+            <input
+              id="gcal-end"
+              type="time"
+              value="11:00"
+              class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-slate-900 focus:outline-none focus:border-slate-900"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">備註</label>
+          <textarea
+            id="gcal-note"
+            rows="2"
+            class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+          ></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200">
+          <button
+            type="button"
+            onclick="closeGCalModal()"
+            class="px-3 py-1.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+          >取消</button>
+          <button
+            type="submit"
+            class="px-4 py-1.5 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+          >+ 日曆</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 彈窗 3：復活（揀跟進日期同類別，放返入記事簿做後續安排） -->
+  <div id="revive-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h2 class="text-sm font-bold text-slate-950">復活</h2>
+        <button type="button" onclick="closeReviveModal()" class="text-xs font-bold text-slate-500 hover:text-slate-900 px-1.5 py-0.5 cursor-pointer">關</button>
+      </div>
+
+      <form onsubmit="handleConfirmRevive(event)" class="space-y-3">
+        <input type="hidden" id="revive-card-id" />
+        <div id="revive-card-preview" class="p-2 rounded-sm bg-[#f7f8fa] border border-slate-200 text-xs font-bold text-slate-900"></div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">跟進日期</label>
+          <input
+            id="revive-date"
+            type="date"
+            required
+            class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-slate-900 focus:outline-none focus:border-slate-900"
+          />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">跟進類別</label>
+          <select
+            id="revive-cat"
+            class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+          ></select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">內容</label>
+          <input
+            id="revive-title"
+            type="text"
+            required
+            class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+          />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">備註</label>
+          <input
+            id="revive-note"
+            type="text"
+            class="w-full rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+          />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200">
+          <button
+            type="button"
+            onclick="closeReviveModal()"
+            class="px-3 py-1.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+          >取消</button>
+          <button
+            type="submit"
+            class="px-4 py-1.5 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+          >復活</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      getDocs,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      collection
+    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    const CATEGORIES = [
+      { id: 'make-art', name: '做圖' },
+      { id: 'revise-art', name: '批改圖' },
+      { id: 'make-doc', name: '做文件' },
+      { id: 'remind-contact', name: '提醒/聯絡' },
+      { id: 'order-stock', name: '落單補料' },
+      { id: 'ship-recv', name: '出貨/收貨' },
+      { id: 'personal', name: '私人事務' }
+    ];
+
+    const CACHE_KEY = 'grid_diary_hk_db_cache_v1';
+    let draggedId = null;
+    let dragOverCardId = null;
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let appId = 'adadaily';
+    let dbReady = false;
+    let isRemoteApplying = false;
+    let metaSaveTimer = null;
+    const diarySaveTimers = {};
+    const unsubscribers = [];
+
+    const ADA_FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyAz1AtP6n1F5yzI3Nzvq05zAR7VT_sROWk',
+      authDomain: 'adadaily.firebaseapp.com',
+      projectId: 'adadaily',
+      storageBucket: 'adadaily.firebasestorage.app',
+      messagingSenderId: '113611657346',
+      appId: '1:113611657346:web:84c4a09c8791792280a49b',
+      measurementId: 'G-KR70K88MFE'
+    };
+
+    function formatYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDaysYMD(ymd, deltaDays) {
+      const [y, m, d] = String(ymd).split('-').map(Number);
+      const dt = new Date(y || 2026, (m || 1) - 1, (d || 1) + Number(deltaDays || 0));
+      return formatYMD(dt);
+    }
+
+    function getDateDisplay(ymd) {
+      const todayYmd = formatYMD(new Date());
+      const tomorrowYmd = addDaysYMD(todayYmd, 1);
+      const [y, m, d] = String(ymd).split('-').map(Number);
+      const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
+      const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+      const mdLabel = `${String(m || 1).padStart(2, '0')}/${String(d || 1).padStart(2, '0')} (${weekdays[dt.getDay()]})`;
+      let label = mdLabel;
+      if (ymd === todayYmd) label = `今日 · ${mdLabel}`;
+      else if (ymd === tomorrowYmd) label = `明日 · ${mdLabel}`;
+      return {
+        ymd,
+        label,
+        isToday: ymd === todayYmd
+      };
+    }
+
+    function escapeHtml(v) {
+      return String(v || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function buildInitialData() {
+      const today = formatYMD(new Date());
+      const dates = Array.from({ length: 7 }, (_, i) => addDaysYMD(today, i));
+      return {
+        dates,
+        diaries: {
+          [today]: ''
+        },
+        cards: [
+          {
+            id: 'card-' + Date.now() + '-1',
+            date: today,
+            category: 'make-art',
+            title: '主視覺初稿',
+            time: '',
+            note: '',
+            completed: false,
+            addedCalendar: false,
+            order: 0
+          },
+          {
+            id: 'card-' + Date.now() + '-2',
+            date: today,
+            category: 'remind-contact',
+            title: '覆客校稿進度',
+            time: '15:00',
+            note: '',
+            completed: false,
+            addedCalendar: false,
+            order: 1
+          },
+          {
+            id: 'card-' + Date.now() + '-3',
+            date: addDaysYMD(today, 1),
+            category: 'order-stock',
+            title: '補料落單',
+            time: '',
+            note: '',
+            completed: false,
+            addedCalendar: false,
+            order: 0
+          }
+        ],
+        links: [
+          { id: 'lnk-1', name: 'Google 日曆', url: 'https://calendar.google.com', category: '常用' },
+          { id: 'lnk-2', name: 'Google 雲端硬碟', url: 'https://drive.google.com', category: '做文件' },
+          { id: 'lnk-3', name: 'Gmail', url: 'https://mail.google.com', category: '提醒/聯絡' }
+        ]
+      };
+    }
+
+    function loadCachedData() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return buildInitialData();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.dates) || parsed.dates.length === 0) return buildInitialData();
+        return {
+          dates: parsed.dates,
+          diaries: parsed.diaries || {},
+          cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+          links: Array.isArray(parsed.links) ? parsed.links : []
+        };
+      } catch (err) {
+        console.error('快取讀取失敗:', err);
+        return buildInitialData();
+      }
+    }
+
+    let appData = loadCachedData();
+
+    function writeCache() {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(appData));
+      } catch (err) {
+        console.error('快取寫入失敗:', err);
+      }
+    }
+
+    function setDbBadge(mode) {
+      const badge = document.getElementById('db-status-badge');
+      if (!badge) return;
+      if (mode === 'synced') {
+        badge.textContent = 'DB 已同步';
+        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm border border-emerald-300 bg-emerald-50 text-emerald-900 text-[11px] font-bold select-none';
+      } else if (mode === 'saving') {
+        badge.textContent = 'DB 儲存中';
+        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm border border-amber-300 bg-amber-50 text-amber-900 text-[11px] font-bold select-none';
+      } else if (mode === 'offline') {
+        badge.textContent = 'DB 離線';
+        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm border border-rose-300 bg-rose-50 text-rose-800 text-[11px] font-bold select-none';
+      } else {
+        badge.textContent = 'DB 連線中';
+        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm border border-slate-300 bg-slate-100 text-slate-700 text-[11px] font-bold select-none';
+      }
+    }
+
+    function getUserCol(colName) {
+      return collection(db, 'artifacts', appId, 'users', currentUser.uid, colName);
+    }
+
+    function getUserDoc(colName, docId) {
+      return doc(db, 'artifacts', appId, 'users', currentUser.uid, colName, docId);
+    }
+
+    async function persistMeta() {
+      writeCache();
+      if (!dbReady || !currentUser || isRemoteApplying) return;
+      setDbBadge('saving');
+      try {
+        await setDoc(getUserDoc('planner_meta', 'config'), {
+          dates: appData.dates,
+          updatedAt: Date.now()
+        }, { merge: true });
+        setDbBadge('synced');
+      } catch (err) {
+        console.error('儲存日期設定失敗:', err);
+        setDbBadge('offline');
+        showStatus('DB 離線');
+      }
+    }
+
+    function scheduleMetaSave() {
+      writeCache();
+      clearTimeout(metaSaveTimer);
+      metaSaveTimer = setTimeout(() => {
+        persistMeta();
+      }, 150);
+    }
+
+    async function persistCard(card) {
+      writeCache();
+      if (!dbReady || !currentUser || isRemoteApplying || !card) return;
+      setDbBadge('saving');
+      try {
+        await setDoc(getUserDoc('cards', card.id), {
+          id: card.id,
+          date: card.date,
+          category: card.category,
+          title: card.title,
+          time: card.time || '',
+          note: card.note || '',
+          completed: Boolean(card.completed),
+          addedCalendar: Boolean(card.addedCalendar),
+          order: Number(card.order ?? 0),
+          updatedAt: Date.now()
+        }, { merge: true });
+        setDbBadge('synced');
+      } catch (err) {
+        console.error('儲存卡片失敗:', err);
+        setDbBadge('offline');
+        showStatus('DB 離線');
+      }
+    }
+
+    async function deleteCardFromDb(cardId) {
+      writeCache();
+      if (!dbReady || !currentUser || isRemoteApplying || !cardId) return;
+      setDbBadge('saving');
+      try {
+        await deleteDoc(getUserDoc('cards', cardId));
+        setDbBadge('synced');
+      } catch (err) {
+        console.error('刪除卡片失敗:', err);
+        setDbBadge('offline');
+      }
+    }
+
+    async function persistDiary(ymd, text) {
+      writeCache();
+      if (!dbReady || !currentUser || isRemoteApplying || !ymd) return;
+      setDbBadge('saving');
+      try {
+        await setDoc(getUserDoc('diaries', ymd), {
+          date: ymd,
+          text: String(text || ''),
+          updatedAt: Date.now()
+        }, { merge: true });
+        setDbBadge('synced');
+      } catch (err) {
+        console.error('儲存日記失敗:', err);
+        setDbBadge('offline');
+      }
+    }
+
+    function scheduleDiarySave(ymd, text) {
+      writeCache();
+      clearTimeout(diarySaveTimers[ymd]);
+      diarySaveTimers[ymd] = setTimeout(() => {
+        persistDiary(ymd, text);
+      }, 250);
+    }
+
+    async function persistLink(link) {
+      writeCache();
+      if (!dbReady || !currentUser || isRemoteApplying || !link) return;
+      setDbBadge('saving');
+      try {
+        await setDoc(getUserDoc('links', link.id), {
+          id: link.id,
+          name: link.name,
+          url: link.url,
+          category: link.category || '常用',
+          updatedAt: Date.now()
+        }, { merge: true });
+        setDbBadge('synced');
+      } catch (err) {
+        console.error('儲存連結失敗:', err);
+        setDbBadge('offline');
+      }
+    }
+
+    async function deleteLinkFromDb(linkId) {
+      writeCache();
+      if (!dbReady || !currentUser || isRemoteApplying || !linkId) return;
+      setDbBadge('saving');
+      try {
+        await deleteDoc(getUserDoc('links', linkId));
+        setDbBadge('synced');
+      } catch (err) {
+        console.error('刪除連結失敗:', err);
+        setDbBadge('offline');
+      }
+    }
+
+    async function seedInitialCloudIfEmpty() {
+      const metaRef = getUserDoc('planner_meta', 'config');
+      const metaSnap = await getDoc(metaRef);
+      const cardsSnap = await getDocs(getUserCol('cards'));
+      const linksSnap = await getDocs(getUserCol('links'));
+
+      if (!metaSnap.exists() && cardsSnap.empty && linksSnap.empty) {
+        const seed = buildInitialData();
+        appData = seed;
+        writeCache();
+        await setDoc(metaRef, { dates: seed.dates, updatedAt: Date.now() }, { merge: true });
+        for (const [ymd, text] of Object.entries(seed.diaries)) {
+          await setDoc(getUserDoc('diaries', ymd), { date: ymd, text, updatedAt: Date.now() }, { merge: true });
+        }
+        for (const card of seed.cards) {
+          await setDoc(getUserDoc('cards', card.id), { ...card, updatedAt: Date.now() }, { merge: true });
+        }
+        for (const link of seed.links) {
+          await setDoc(getUserDoc('links', link.id), { ...link, updatedAt: Date.now() }, { merge: true });
+        }
+      }
+    }
+
+    function startRealtimeListeners() {
+      unsubscribers.forEach(fn => {
+        try { fn(); } catch (_) {}
+      });
+      unsubscribers.length = 0;
+
+      const metaRef = getUserDoc('planner_meta', 'config');
+      unsubscribers.push(
+        onSnapshot(
+          metaRef,
+          snap => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            if (Array.isArray(data.dates) && data.dates.length > 0) {
+              isRemoteApplying = true;
+              appData.dates = data.dates;
+              writeCache();
+              renderBoard();
+              isRemoteApplying = false;
+            }
+            setDbBadge('synced');
+          },
+          err => {
+            console.error('監聽日期失敗:', err);
+            setDbBadge('offline');
+          }
+        )
+      );
+
+      unsubscribers.push(
+        onSnapshot(
+          getUserCol('diaries'),
+          snap => {
+            isRemoteApplying = true;
+            const nextDiaries = {};
+            snap.forEach(d => {
+              const row = d.data();
+              const key = row.date || d.id;
+              nextDiaries[key] = row.text || '';
+            });
+            appData.diaries = nextDiaries;
+            writeCache();
+            renderBoard();
+            isRemoteApplying = false;
+            setDbBadge('synced');
+          },
+          err => {
+            console.error('監聽日記失敗:', err);
+            setDbBadge('offline');
+          }
+        )
+      );
+
+      unsubscribers.push(
+        onSnapshot(
+          getUserCol('cards'),
+          snap => {
+            isRemoteApplying = true;
+            const list = [];
+            snap.forEach(d => {
+              const row = d.data();
+              list.push({
+                id: row.id || d.id,
+                date: row.date || formatYMD(new Date()),
+                category: row.category || 'make-art',
+                title: row.title || '',
+                time: row.time || '',
+                note: row.note || '',
+                completed: Boolean(row.completed),
+                addedCalendar: Boolean(row.addedCalendar),
+                order: Number(row.order ?? 0)
+              });
+            });
+            appData.cards = list;
+            writeCache();
+            renderBoard();
+            renderDonePage();
+            updateDoneBadge();
+            isRemoteApplying = false;
+            setDbBadge('synced');
+          },
+          err => {
+            console.error('監聽卡片失敗:', err);
+            setDbBadge('offline');
+          }
+        )
+      );
+
+      unsubscribers.push(
+        onSnapshot(
+          getUserCol('links'),
+          snap => {
+            isRemoteApplying = true;
+            const list = [];
+            snap.forEach(d => {
+              const row = d.data();
+              list.push({
+                id: row.id || d.id,
+                name: row.name || '',
+                url: row.url || '',
+                category: row.category || '常用'
+              });
+            });
+            appData.links = list;
+            writeCache();
+            renderLinksPage();
+            isRemoteApplying = false;
+            setDbBadge('synced');
+          },
+          err => {
+            console.error('監聽連結失敗:', err);
+            setDbBadge('offline');
+          }
+        )
+      );
+    }
+
+    async function initFirebaseDatabase() {
+      setDbBadge('connecting');
+      try {
+        let firebaseConfig = ADA_FIREBASE_CONFIG;
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const envConfig = JSON.parse(__firebase_config);
+          if (envConfig && envConfig.apiKey) {
+            firebaseConfig = envConfig;
+          }
+        }
+        appId = (typeof __app_id !== 'undefined' && __app_id)
+          ? String(__app_id)
+          : (firebaseConfig.projectId || 'adadaily');
+
+        const fbApp = initializeApp(firebaseConfig);
+        auth = getAuth(fbApp);
+        db = getFirestore(fbApp);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser || await new Promise(resolve => {
+          const unsub = onAuthStateChanged(auth, u => {
+            if (u) {
+              unsub();
+              resolve(u);
+            }
+          });
+        });
+
+        dbReady = true;
+        await seedInitialCloudIfEmpty();
+        startRealtimeListeners();
+        setDbBadge('synced');
+      } catch (err) {
+        console.error('Firebase 初始化失敗:', err);
+        dbReady = false;
+        setDbBadge('offline');
+      }
+    }
+
+    let statusTimer = null;
+    function showStatus(msg) {
+      const el = document.getElementById('status-bar');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => el.classList.add('hidden'), 1800);
+    }
+
+    function switchTab(tabName) {
+      document.getElementById('page-board').classList.toggle('hidden', tabName !== 'board');
+      document.getElementById('page-done').classList.toggle('hidden', tabName !== 'done');
+      document.getElementById('page-links').classList.toggle('hidden', tabName !== 'links');
+      document.getElementById('board-top-actions').classList.toggle('hidden', tabName !== 'board');
+
+      const map = {
+        board: document.getElementById('tab-board'),
+        done: document.getElementById('tab-done'),
+        links: document.getElementById('tab-links')
+      };
+
+      Object.entries(map).forEach(([key, btn]) => {
+        if (key === tabName) {
+          btn.classList.remove('text-slate-700', 'font-semibold');
+          btn.classList.add('bg-slate-900', 'text-white', 'font-bold');
+        } else {
+          btn.classList.remove('bg-slate-900', 'text-white', 'font-bold');
+          btn.classList.add('text-slate-700', 'font-semibold');
+        }
+      });
+
+      if (tabName === 'board') renderBoard();
+      if (tabName === 'done') renderDonePage();
+      if (tabName === 'links') renderLinksPage();
+    }
+
+    function ensureDateInAxis(targetYmd) {
+      if (!targetYmd || appData.dates.includes(targetYmd)) return false;
+      const sorted = [...appData.dates].sort();
+      const first = sorted[0];
+      const last = sorted[sorted.length - 1];
+      if (targetYmd < first) {
+        const before = [];
+        let cur = targetYmd;
+        while (cur < first) {
+          before.push(cur);
+          cur = addDaysYMD(cur, 1);
+        }
+        appData.dates = [...before, ...appData.dates];
+      } else if (targetYmd > last) {
+        let cur = addDaysYMD(last, 1);
+        while (cur <= targetYmd) {
+          appData.dates.push(cur);
+          cur = addDaysYMD(cur, 1);
+        }
+      }
+      return true;
+    }
+
+    function addRightDate() {
+      const last = appData.dates[appData.dates.length - 1] || formatYMD(new Date());
+      const next = addDaysYMD(last, 1);
+      if (!appData.dates.includes(next)) {
+        appData.dates.push(next);
+        renderBoard();
+        scheduleMetaSave();
+        showStatus(`+ ${next}`);
+      }
+    }
+
+    function updateDoneBadge() {
+      const count = appData.cards.filter(c => c.completed).length;
+      document.getElementById('header-done-count').textContent = String(count);
+    }
+
+    function renderBoard() {
+      updateDoneBadge();
+
+      document.getElementById('left-categories').innerHTML = CATEGORIES.map((cat, idx) => {
+        const stripe = idx % 2 === 0 ? 'row-stripe-even' : 'row-stripe-odd';
+        return `
+          <div class="min-h-[168px] px-1 py-2 ${stripe} flex items-center justify-center">
+            <span class="vertical-cat-text text-xs font-bold text-slate-900 select-none">${escapeHtml(cat.name)}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('top-diary-row').innerHTML = appData.dates.map(ymd => {
+        const info = getDateDisplay(ymd);
+        const diaryText = appData.diaries[ymd] || '';
+        return `
+          <div class="w-64 sm:w-72 shrink-0 border-r border-slate-300 p-2 flex flex-col justify-between ${info.isToday ? 'bg-sky-50/70' : 'bg-[#f7f8fa]'}">
+            <div class="flex items-center justify-between">
+              <span class="font-mono-num text-xs sm:text-sm font-bold ${info.isToday ? 'text-sky-800' : 'text-slate-900'}">${escapeHtml(info.label)}</span>
+              <span class="font-mono-num text-[11px] text-slate-500">${escapeHtml(info.ymd)}</span>
+            </div>
+            <input
+              type="text"
+              value="${escapeHtml(diaryText)}"
+              oninput="handleDiaryInput('${ymd}', this.value)"
+              class="mt-1 w-full rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+            />
+          </div>
+        `;
+      }).join('');
+
+      const activeCards = appData.cards.filter(c => !c.completed);
+      document.getElementById('grid-body').innerHTML = CATEGORIES.map((cat, rowIdx) => {
+        const rowStripe = rowIdx % 2 === 0 ? 'row-stripe-even' : 'row-stripe-odd';
+        const cellsHtml = appData.dates.map(ymd => {
+          const cardsInCell = activeCards
+            .filter(c => c.category === cat.id && c.date === ymd)
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+          const quickInputId = `quick-${cat.id}-${ymd}`;
+
+          return `
+            <div
+              data-cell-date="${ymd}"
+              data-cell-cat="${cat.id}"
+              onclick="handleCellSpotClick(event, '${quickInputId}')"
+              ondragover="handleCellDragOver(event)"
+              ondragleave="handleCellDragLeave(event)"
+              ondrop="handleCellDrop(event, '${ymd}', '${cat.id}')"
+              class="w-64 sm:w-72 shrink-0 min-h-[168px] border-r border-slate-300 ${rowStripe} p-2 flex flex-col justify-between gap-2 transition"
+            >
+              <div class="flex flex-col gap-1.5">
+                ${cardsInCell.map(card => renderActiveCard(card)).join('')}
+              </div>
+
+              <div class="pt-0.5 flex items-center gap-1">
+                <button
+                  type="button"
+                  onclick="focusQuickInput('${quickInputId}')"
+                  class="shrink-0 w-6 h-6 rounded-sm border border-slate-300 bg-white hover:bg-slate-900 hover:text-white text-slate-800 text-xs font-bold flex items-center justify-center transition cursor-pointer"
+                >+</button>
+                <input
+                  id="${quickInputId}"
+                  type="text"
+                  onkeydown="handleQuickCellEnter(event, '${ymd}', '${cat.id}')"
+                  class="flex-1 min-w-0 rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                />
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `<div class="flex">${cellsHtml}</div>`;
+      }).join('');
+    }
+
+    function renderActiveCard(card) {
+      const timeBadge = card.time
+        ? `<span class="font-mono-num px-1.5 py-0.5 rounded-sm bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold">${escapeHtml(card.time)}</span>`
+        : '';
+      const calBadge = card.addedCalendar
+        ? `<span class="px-1.5 py-0.5 rounded-sm bg-sky-100 border border-sky-300 text-sky-900 text-[10px] font-bold">日曆</span>`
+        : '';
+      const noteText = card.note
+        ? `<div class="text-[11px] text-slate-600 mt-1 break-words">${escapeHtml(card.note)}</div>`
+        : '';
+
+      return `
+        <div
+          id="${card.id}"
+          draggable="true"
+          ondragstart="handleCardDragStart(event, '${card.id}')"
+          ondragover="handleCardDragOver(event, '${card.id}')"
+          ondragleave="handleCardDragLeave(event)"
+          ondragend="handleCardDragEnd(event)"
+          class="rounded-sm border border-slate-300 bg-white hover:border-slate-500 p-2 shadow-[0_1px_0_rgba(15,23,42,0.04)] transition cursor-grab active:cursor-grabbing"
+        >
+          <div class="flex items-center justify-end gap-1 pb-1.5 mb-1.5 border-b border-slate-100">
+            <button
+              type="button"
+              onclick="markCardDone('${card.id}')"
+              class="px-1.5 py-0.5 rounded-sm bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-bold transition cursor-pointer"
+            >完成</button>
+            <button
+              type="button"
+              onclick="openGCalModal('${card.id}')"
+              class="px-1.5 py-0.5 rounded-sm bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 text-[11px] font-bold transition cursor-pointer"
+            >+ 日曆</button>
+            <button
+              type="button"
+              onclick="removeCard('${card.id}')"
+              class="px-1.5 py-0.5 rounded-sm bg-slate-50 hover:bg-rose-50 border border-slate-300 hover:border-rose-300 text-slate-700 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer"
+            >刪</button>
+          </div>
+
+          <div
+            contenteditable="true"
+            onblur="handleCardTitleBlur('${card.id}', this.innerText)"
+            onkeydown="handleCardTitleKeydown(event, this)"
+            class="text-xs sm:text-[13px] font-bold text-slate-950 leading-snug focus:outline-none focus:bg-slate-50 px-0.5 rounded-sm"
+          >${escapeHtml(card.title)}</div>
+
+          ${(timeBadge || calBadge) ? `<div class="flex flex-wrap items-center gap-1 mt-1">${timeBadge}${calBadge}</div>` : ''}
+          ${noteText}
+        </div>
+      `;
+    }
+
+    function focusQuickInput(inputId) {
+      const el = document.getElementById(inputId);
+      if (el) el.focus();
+    }
+
+    function handleCellSpotClick(e, inputId) {
+      if (e.target === e.currentTarget) {
+        focusQuickInput(inputId);
+      }
+    }
+
+    function handleDiaryInput(ymd, val) {
+      appData.diaries[ymd] = val;
+      scheduleDiarySave(ymd, val);
+    }
+
+    function handleQuickCellEnter(e, ymd, catId) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const title = e.target.value.trim();
+      if (!title) return;
+
+      const siblings = appData.cards.filter(c => !c.completed && c.date === ymd && c.category === catId);
+      const maxOrder = siblings.reduce((acc, item) => Math.max(acc, item.order ?? 0), -1);
+
+      const newCard = {
+        id: 'card-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        date: ymd,
+        category: catId,
+        title,
+        time: '',
+        note: '',
+        completed: false,
+        addedCalendar: false,
+        order: maxOrder + 1
+      };
+
+      appData.cards.push(newCard);
+      e.target.value = '';
+      renderBoard();
+      persistCard(newCard);
+    }
+
+    function handleCardTitleKeydown(e, el) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.blur();
+      }
+    }
+
+    function handleCardTitleBlur(cardId, raw) {
+      const title = String(raw || '').trim();
+      const card = appData.cards.find(c => c.id === cardId);
+      if (!card) return;
+      if (!title) {
+        renderBoard();
+        return;
+      }
+      if (card.title !== title) {
+        card.title = title;
+        persistCard(card);
+      }
+    }
+
+    function markCardDone(cardId) {
+      const card = appData.cards.find(c => c.id === cardId);
+      if (!card) return;
+      card.completed = true;
+      renderBoard();
+      updateDoneBadge();
+      persistCard(card);
+      showStatus('已入完成');
+    }
+
+    function removeCard(cardId) {
+      appData.cards = appData.cards.filter(c => c.id !== cardId);
+      renderBoard();
+      renderDonePage();
+      updateDoneBadge();
+      deleteCardFromDb(cardId);
+      showStatus('已刪除');
+    }
+
+    // 拖曳邏輯（跨日期、跨類別、同格排序、拖入完成區）
+    function handleCardDragStart(e, cardId) {
+      draggedId = cardId;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', cardId);
+      setTimeout(() => {
+        const el = document.getElementById(cardId);
+        if (el) el.classList.add('card-dragging');
+      }, 0);
+    }
+
+    function handleCardDragOver(e, targetCardId) {
+      e.preventDefault();
+      if (!draggedId || draggedId === targetCardId) return;
+      dragOverCardId = targetCardId;
+      document.querySelectorAll('.card-drag-over').forEach(el => el.classList.remove('card-drag-over'));
+      const el = document.getElementById(targetCardId);
+      if (el) el.classList.add('card-drag-over');
+    }
+
+    function handleCardDragLeave(e) {
+      if (e.currentTarget && e.currentTarget.classList) {
+        e.currentTarget.classList.remove('card-drag-over');
+      }
+    }
+
+    function handleCardDragEnd(e) {
+      if (e.target && e.target.classList) e.target.classList.remove('card-dragging');
+      document.querySelectorAll('.cell-drop-target').forEach(el => el.classList.remove('cell-drop-target'));
+      document.querySelectorAll('.card-drag-over').forEach(el => el.classList.remove('card-drag-over'));
+      const dz = document.getElementById('board-done-dropzone');
+      if (dz) dz.classList.remove('ring-2', 'ring-emerald-600', 'bg-emerald-100');
+      draggedId = null;
+      dragOverCardId = null;
+    }
+
+    function handleDoneZoneDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      e.currentTarget.classList.add('ring-2', 'ring-emerald-600', 'bg-emerald-100');
+    }
+
+    function handleDoneZoneDragLeave(e) {
+      if (!e.currentTarget.contains(e.relatedTarget)) {
+        e.currentTarget.classList.remove('ring-2', 'ring-emerald-600', 'bg-emerald-100');
+      }
+    }
+
+    function handleDoneZoneDrop(e) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('ring-2', 'ring-emerald-600', 'bg-emerald-100');
+      const id = draggedId || e.dataTransfer.getData('text/plain');
+      if (id) markCardDone(id);
+    }
+
+    function handleCellDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      e.currentTarget.classList.add('cell-drop-target');
+    }
+
+    function handleCellDragLeave(e) {
+      if (!e.currentTarget.contains(e.relatedTarget)) {
+        e.currentTarget.classList.remove('cell-drop-target');
+      }
+    }
+
+    function handleCellDrop(e, targetYmd, targetCatId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('cell-drop-target');
+      document.querySelectorAll('.card-drag-over').forEach(el => el.classList.remove('card-drag-over'));
+
+      const id = draggedId || e.dataTransfer.getData('text/plain');
+      const card = appData.cards.find(c => c.id === id);
+      if (!card) return;
+
+      card.date = targetYmd;
+      card.category = targetCatId;
+      card.completed = false;
+
+      const cellList = appData.cards
+        .filter(c => !c.completed && c.date === targetYmd && c.category === targetCatId && c.id !== card.id)
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+      if (dragOverCardId && dragOverCardId !== card.id) {
+        const idx = cellList.findIndex(c => c.id === dragOverCardId);
+        if (idx >= 0) {
+          cellList.splice(idx, 0, card);
+        } else {
+          cellList.push(card);
+        }
+      } else {
+        cellList.push(card);
+      }
+
+      cellList.forEach((item, index) => {
+        item.order = index;
+      });
+
+      renderBoard();
+      cellList.forEach(item => persistCard(item));
+      showStatus(targetYmd);
+    }
+
+    // 完成列表頁 + 復活後續安排
+    function renderDonePage() {
+      updateDoneBadge();
+      const doneCards = appData.cards.filter(c => c.completed);
+      const container = document.getElementById('done-list-container');
+
+      if (doneCards.length === 0) {
+        container.innerHTML = `<div class="col-span-full py-10 text-center text-xs font-semibold text-slate-500 border border-dashed border-slate-300 rounded-sm">無</div>`;
+        return;
+      }
+
+      container.innerHTML = doneCards.map(card => {
+        const cat = CATEGORIES.find(c => c.id === card.category);
+        return `
+          <div class="rounded-sm border border-slate-300 bg-[#f7f8fa] p-3 flex flex-col justify-between gap-2.5">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-mono-num font-bold text-slate-600">
+                <span>${escapeHtml(cat ? cat.name : card.category)}</span>
+                <span>${escapeHtml(card.date)}${card.time ? ' ' + escapeHtml(card.time) : ''}</span>
+              </div>
+              <div class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(card.title)}</div>
+              ${card.note ? `<div class="text-xs text-slate-600 mt-1">${escapeHtml(card.note)}</div>` : ''}
+            </div>
+
+            <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                onclick="openReviveModal('${card.id}')"
+                class="px-2.5 py-1 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
+              >復活</button>
+              <button
+                type="button"
+                onclick="removeCard('${card.id}')"
+                class="px-2 py-1 rounded-sm border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer"
+              >刪</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openReviveModal(cardId) {
+      const card = appData.cards.find(c => c.id === cardId);
+      if (!card) return;
+      const today = formatYMD(new Date());
+      const nextDay = card.date >= today ? addDaysYMD(card.date, 1) : today;
+
+      document.getElementById('revive-card-id').value = card.id;
+      document.getElementById('revive-card-preview').textContent = card.title;
+      document.getElementById('revive-date').value = nextDay;
+      document.getElementById('revive-title').value = card.title;
+      document.getElementById('revive-note').value = card.note || '';
+
+      const sel = document.getElementById('revive-cat');
+      sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      sel.value = card.category;
+
+      document.getElementById('revive-modal').classList.remove('hidden');
+    }
+
+    function closeReviveModal() {
+      document.getElementById('revive-modal').classList.add('hidden');
+    }
+
+    function handleConfirmRevive(e) {
+      e.preventDefault();
+      const cardId = document.getElementById('revive-card-id').value;
+      const followDate = document.getElementById('revive-date').value;
+      const followCat = document.getElementById('revive-cat').value;
+      const nextTitle = document.getElementById('revive-title').value.trim();
+      const nextNote = document.getElementById('revive-note').value.trim();
+      const card = appData.cards.find(c => c.id === cardId);
+      if (!card || !followDate || !nextTitle) return;
+
+      const addedAxis = ensureDateInAxis(followDate);
+      card.completed = false;
+      card.date = followDate;
+      card.category = followCat;
+      card.title = nextTitle;
+      card.note = nextNote;
+
+      const siblings = appData.cards.filter(c => !c.completed && c.date === followDate && c.category === followCat && c.id !== card.id);
+      const maxOrder = siblings.reduce((acc, item) => Math.max(acc, item.order ?? 0), -1);
+      card.order = maxOrder + 1;
+
+      closeReviveModal();
+      switchTab('board');
+      if (addedAxis) scheduleMetaSave();
+      persistCard(card);
+      showStatus(`復活 → ${followDate}`);
+    }
+
+    function clearAllDone() {
+      const doneIds = appData.cards.filter(c => c.completed).map(c => c.id);
+      appData.cards = appData.cards.filter(c => !c.completed);
+      renderDonePage();
+      updateDoneBadge();
+      doneIds.forEach(id => deleteCardFromDb(id));
+      showStatus('已清空');
+    }
+
+    // + 約會彈窗
+    function openMeetModal() {
+      const sel = document.getElementById('meet-cat');
+      sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      sel.value = 'remind-contact';
+      document.getElementById('meet-date').value = appData.dates[0] || formatYMD(new Date());
+      document.getElementById('meet-title').value = '';
+      document.getElementById('meet-time').value = '';
+      document.getElementById('meet-note').value = '';
+      document.getElementById('meet-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('meet-title').focus(), 25);
+    }
+
+    function closeMeetModal() {
+      document.getElementById('meet-modal').classList.add('hidden');
+    }
+
+    function handleSaveMeet(e) {
+      e.preventDefault();
+      const title = document.getElementById('meet-title').value.trim();
+      const date = document.getElementById('meet-date').value;
+      const category = document.getElementById('meet-cat').value;
+      const time = document.getElementById('meet-time').value;
+      const note = document.getElementById('meet-note').value.trim();
+      if (!title || !date) return;
+
+      const addedAxis = ensureDateInAxis(date);
+      const siblings = appData.cards.filter(c => !c.completed && c.date === date && c.category === category);
+      const maxOrder = siblings.reduce((acc, item) => Math.max(acc, item.order ?? 0), -1);
+
+      const newCard = {
+        id: 'card-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        date,
+        category,
+        title,
+        time,
+        note,
+        completed: false,
+        addedCalendar: false,
+        order: maxOrder + 1
+      };
+
+      appData.cards.push(newCard);
+      closeMeetModal();
+      switchTab('board');
+      if (addedAxis) scheduleMetaSave();
+      persistCard(newCard);
+      showStatus('已記錄');
+    }
+
+    // + 日曆彈窗（只針對使用者揀選嗰張格仔開 Google Calendar）
+    function openGCalModal(cardId) {
+      const card = appData.cards.find(c => c.id === cardId);
+      if (!card) return;
+      const cat = CATEGORIES.find(c => c.id === card.category);
+      const prefix = cat ? `[${cat.name}] ` : '';
+
+      document.getElementById('gcal-card-id').value = card.id;
+      document.getElementById('gcal-title').value = `${prefix}${card.title}`;
+      document.getElementById('gcal-date').value = card.date;
+      document.getElementById('gcal-note').value = card.note || '';
+      document.getElementById('gcal-allday').checked = false;
+
+      if (card.time) {
+        document.getElementById('gcal-start').value = card.time;
+        const [hh, mm] = card.time.split(':').map(Number);
+        const eh = String(((hh || 0) + 1) % 24).padStart(2, '0');
+        const em = String(mm || 0).padStart(2, '0');
+        document.getElementById('gcal-end').value = `${eh}:${em}`;
+      } else {
+        document.getElementById('gcal-start').value = '10:00';
+        document.getElementById('gcal-end').value = '11:00';
+      }
+
+      toggleGCalTimeFields();
+      document.getElementById('gcal-modal').classList.remove('hidden');
+    }
+
+    function closeGCalModal() {
+      document.getElementById('gcal-modal').classList.add('hidden');
+    }
+
+    function toggleGCalTimeFields() {
+      const isAllDay = document.getElementById('gcal-allday').checked;
+      document.getElementById('gcal-time-fields').classList.toggle('hidden', isAllDay);
+    }
+
+    function toGCalDateTime(ymd, hhmm) {
+      return `${ymd.replace(/-/g, '')}T${hhmm.replace(/:/g, '')}00`;
+    }
+
+    function handleConfirmGCal(e) {
+      e.preventDefault();
+      const cardId = document.getElementById('gcal-card-id').value;
+      const title = document.getElementById('gcal-title').value.trim();
+      const dateStr = document.getElementById('gcal-date').value;
+      const isAllDay = document.getElementById('gcal-allday').checked;
+      const startTime = document.getElementById('gcal-start').value || '10:00';
+      const endTime = document.getElementById('gcal-end').value || '11:00';
+      const details = document.getElementById('gcal-note').value.trim();
+      if (!title || !dateStr) return;
+
+      const datesRange = isAllDay
+        ? `${dateStr.replace(/-/g, '')}/${addDaysYMD(dateStr, 1).replace(/-/g, '')}`
+        : `${toGCalDateTime(dateStr, startTime)}/${toGCalDateTime(dateStr, endTime)}`;
+
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: title,
+        dates: datesRange,
+        details
+      });
+
+      window.open(`https://calendar.google.com/calendar/render?${params.toString()}`, '_blank', 'noopener,noreferrer');
+
+      const card = appData.cards.find(c => c.id === cardId);
+      if (card) {
+        card.addedCalendar = true;
+        renderBoard();
+        persistCard(card);
+      }
+      closeGCalModal();
+      showStatus('已開日曆');
+    }
+
+    // 有用連結快捷按鈕頁
+    function normalizeHttpUrl(raw) {
+      const trimmed = String(raw || '').trim();
+      if (!trimmed) return '';
+      return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    }
+
+    function renderLinksPage() {
+      const grid = document.getElementById('links-buttons-grid');
+      if (appData.links.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-8 text-center text-xs font-semibold text-slate-500 border border-dashed border-slate-300 rounded-sm">無</div>`;
+        return;
+      }
+
+      grid.innerHTML = appData.links.map(link => `
+        <div class="rounded-sm border border-slate-300 bg-[#f7f8fa] hover:bg-white hover:border-slate-900 p-2.5 flex items-center justify-between gap-2 transition">
+          <a
+            href="${escapeHtml(link.url)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex-1 min-w-0 block"
+          >
+            <div class="text-sm font-bold text-slate-950 truncate">${escapeHtml(link.name)}</div>
+            <div class="font-mono-num text-[11px] text-slate-600 mt-0.5">${escapeHtml(link.category || '常用')}</div>
+          </a>
+          <button
+            type="button"
+            onclick="deleteLinkItem('${link.id}')"
+            class="shrink-0 px-2 py-1 rounded-sm border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer"
+          >刪</button>
+        </div>
+      `).join('');
+    }
+
+    function handleAddLink(e) {
+      e.preventDefault();
+      const nameEl = document.getElementById('new-link-name');
+      const urlEl = document.getElementById('new-link-url');
+      const catEl = document.getElementById('new-link-cat');
+
+      const name = nameEl.value.trim();
+      const url = normalizeHttpUrl(urlEl.value);
+      const category = catEl.value;
+      if (!name || !url) return;
+
+      const newLink = {
+        id: 'lnk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        name,
+        url,
+        category
+      };
+
+      appData.links.push(newLink);
+      nameEl.value = '';
+      urlEl.value = '';
+      renderLinksPage();
+      persistLink(newLink);
+      showStatus('已加連結');
+    }
+
+    function deleteLinkItem(linkId) {
+      appData.links = appData.links.filter(l => l.id !== linkId);
+      renderLinksPage();
+      deleteLinkFromDb(linkId);
+      showStatus('已刪連結');
+    }
+
+    Object.assign(window, {
+      switchTab,
+      addRightDate,
+      openMeetModal,
+      closeMeetModal,
+      handleSaveMeet,
+      openGCalModal,
+      closeGCalModal,
+      toggleGCalTimeFields,
+      handleConfirmGCal,
+      openReviveModal,
+      closeReviveModal,
+      handleConfirmRevive,
+      clearAllDone,
+      handleAddLink,
+      deleteLinkItem,
+      handleDiaryInput,
+      handleQuickCellEnter,
+      focusQuickInput,
+      handleCellSpotClick,
+      handleCardTitleKeydown,
+      handleCardTitleBlur,
+      markCardDone,
+      removeCard,
+      handleCardDragStart,
+      handleCardDragOver,
+      handleCardDragLeave,
+      handleCardDragEnd,
+      handleDoneZoneDragOver,
+      handleDoneZoneDragLeave,
+      handleDoneZoneDrop,
+      handleCellDragOver,
+      handleCellDragLeave,
+      handleCellDrop
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeMeetModal();
+        closeGCalModal();
+        closeReviveModal();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderBoard();
+      renderDonePage();
+      renderLinksPage();
+      initFirebaseDatabase();
+    });
+  </script>
+</body>
+</html>
