@@ -51,6 +51,16 @@
     .grid-scroll::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
+    /* 鮮明搶眼嘅黃色螢光筆／重點底色 */
+    .yellow-highlight {
+      background: linear-gradient(180deg, rgba(255, 240, 64, 0.25) 0%, #fde047 22%, #facc15 100%);
+      color: #0f172a;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+      padding: 0.05rem 0.28rem;
+      border-radius: 2px;
+      box-shadow: 0 1px 0 rgba(202, 138, 4, 0.35);
+    }
     /* 拖曳狀態 */
     .cell-drop-target {
       background-color: #e0f2fe !important;
@@ -65,7 +75,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
+<body class="min-h-screen flex flex-col bg-white text-slate-900 antialiased selection:bg-yellow-300 selection:text-slate-950">
 
   <!-- 頂部導覽列：記事簿 / 完成 / 連結 + 約會 + 日期 -->
   <header class="sticky top-0 z-30 bg-white border-b border-slate-300 px-3 sm:px-4 py-2">
@@ -73,33 +83,33 @@
       <div class="flex items-center gap-2.5">
         <span class="font-bold text-sm sm:text-base tracking-tight text-slate-950">格仔記事簿</span>
 
-        <nav class="inline-flex rounded-sm border border-slate-300 bg-slate-100 p-0.5">
+        <nav class="inline-flex rounded-sm bg-slate-100 p-0.5">
           <button
             id="tab-board"
             type="button"
             onclick="switchTab('board')"
-            class="px-3 py-1 rounded-sm text-xs font-bold bg-slate-900 text-white transition cursor-pointer"
+            class="px-3 py-1 rounded-sm text-xs font-bold bg-slate-900 text-white transition cursor-pointer focus:outline-none"
           >記事簿</button>
           <button
             id="tab-done"
             type="button"
             onclick="switchTab('done')"
-            class="inline-flex items-center gap-1 px-3 py-1 rounded-sm text-xs font-semibold text-slate-700 hover:text-slate-950 transition cursor-pointer"
+            class="inline-flex items-center gap-1 px-3 py-1 rounded-sm text-xs font-semibold text-slate-700 hover:bg-slate-200/80 hover:text-slate-950 transition cursor-pointer focus:outline-none"
           >
             <span>完成</span>
-            <span id="header-done-count" class="font-mono-num px-1.5 py-0.2 rounded-sm bg-slate-200 text-slate-800 text-[11px] font-bold">0</span>
+            <span id="header-done-count" class="font-mono-num px-1.5 py-0.5 rounded-sm bg-yellow-300 text-slate-950 text-[11px] font-bold">0</span>
           </button>
           <button
             id="tab-links"
             type="button"
             onclick="switchTab('links')"
-            class="px-3 py-1 rounded-sm text-xs font-semibold text-slate-700 hover:text-slate-950 transition cursor-pointer"
+            class="px-3 py-1 rounded-sm text-xs font-semibold text-slate-700 hover:bg-slate-200/80 hover:text-slate-950 transition cursor-pointer focus:outline-none"
           >連結</button>
         </nav>
 
         <span
           id="db-status-badge"
-          class="font-mono-num px-2 py-0.5 rounded-sm border border-slate-300 bg-slate-100 text-slate-700 text-[11px] font-bold select-none"
+          class="font-mono-num px-2 py-0.5 rounded-sm bg-slate-100 text-slate-700 text-[11px] font-bold select-none"
         >DB</span>
       </div>
 
@@ -109,17 +119,17 @@
           ondragover="handleDoneZoneDragOver(event)"
           ondragleave="handleDoneZoneDragLeave(event)"
           ondrop="handleDoneZoneDrop(event)"
-          class="px-2.5 py-1 rounded-sm border border-dashed border-emerald-500 bg-emerald-50/70 text-emerald-900 text-xs font-bold select-none transition"
+          class="px-2.5 py-1 rounded-sm bg-emerald-100/80 text-emerald-950 text-xs font-bold select-none transition"
         >拖入完成</div>
         <button
           type="button"
           onclick="openMeetModal()"
-          class="px-3 py-1 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
+          class="px-3 py-1 rounded-sm bg-yellow-300 hover:bg-yellow-400 text-slate-950 text-xs font-bold transition cursor-pointer focus:outline-none"
         >+ 約會</button>
         <button
           type="button"
           onclick="addRightDate()"
-          class="px-3 py-1 rounded-sm bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs font-bold transition cursor-pointer"
+          class="px-3 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-bold transition cursor-pointer focus:outline-none"
         >+ 日期</button>
       </div>
     </div>
@@ -135,7 +145,7 @@
       <div class="w-10 sm:w-11 shrink-0 border-r border-slate-300 bg-slate-100 flex flex-col z-10">
         <!-- 左上角對應頂層日記列 -->
         <div class="h-24 sm:h-28 border-b border-slate-300 bg-slate-200/80 flex items-center justify-center">
-          <span class="vertical-cat-text text-[11px] font-bold text-slate-800 select-none">日記</span>
+          <span class="vertical-cat-text text-[11px] font-bold text-slate-800 select-none">📓 日記</span>
         </div>
         <div id="left-categories" class="flex-1 flex flex-col divide-y divide-slate-300"></div>
       </div>
@@ -160,7 +170,7 @@
         <button
           type="button"
           onclick="clearAllDone()"
-          class="px-2.5 py-1 rounded-sm border border-slate-300 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer"
+          class="px-2.5 py-1 rounded-sm bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer focus:outline-none"
         >清空</button>
       </div>
       <div id="done-list-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
@@ -212,9 +222,22 @@
         <div class="sm:col-span-2 flex items-end">
           <button
             type="submit"
-            class="w-full py-1.5 px-3 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+            class="w-full py-1.5 px-3 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer focus:outline-none"
           >+ 連結</button>
         </div>
+      </form>
+
+      <div id="links-buttons-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
+    </div>
+  </main>
+
+  <!-- 彈窗 1：+ 約會 -->
+  <div id="meet-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h2 class="text-sm font-bold text-slate-950">+ 約會</h2>
+        <button type="button" onclick="closeMeetModal()" class="text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-sm px-2 py-0.5 cursor-pointer focus:outline-none">關</button>
+      </div>
       </form>
 
       <div id="links-buttons-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
@@ -282,13 +305,24 @@
           <button
             type="button"
             onclick="closeMeetModal()"
-            class="px-3 py-1.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+            class="px-3 py-1.5 rounded-sm bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer focus:outline-none"
           >取消</button>
           <button
             type="submit"
-            class="px-4 py-1.5 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+            class="px-4 py-1.5 rounded-sm bg-yellow-300 hover:bg-yellow-400 text-slate-950 text-xs font-bold cursor-pointer focus:outline-none"
           >儲存</button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 彈窗 2：+ 日曆（只為使用者點選嘅嗰張格仔開 Google Calendar 預填連結） -->
+  <div id="gcal-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h2 class="text-sm font-bold text-slate-950">+ 日曆</h2>
+        <button type="button" onclick="closeGCalModal()" class="text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-sm px-2 py-0.5 cursor-pointer focus:outline-none">關</button>
+      </div>
       </form>
     </div>
   </div>
@@ -366,13 +400,24 @@
           <button
             type="button"
             onclick="closeGCalModal()"
-            class="px-3 py-1.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+            class="px-3 py-1.5 rounded-sm bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer focus:outline-none"
           >取消</button>
           <button
             type="submit"
-            class="px-4 py-1.5 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+            class="px-4 py-1.5 rounded-sm bg-yellow-300 hover:bg-yellow-400 text-slate-950 text-xs font-bold cursor-pointer focus:outline-none"
           >+ 日曆</button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 彈窗 3：復活（揀跟進日期同類別，放返入記事簿做後續安排） -->
+  <div id="revive-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h2 class="text-sm font-bold text-slate-950">復活</h2>
+        <button type="button" onclick="closeReviveModal()" class="text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-sm px-2 py-0.5 cursor-pointer focus:outline-none">關</button>
+      </div>
       </form>
     </div>
   </div>
@@ -430,11 +475,11 @@
           <button
             type="button"
             onclick="closeReviveModal()"
-            class="px-3 py-1.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+            class="px-3 py-1.5 rounded-sm bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer focus:outline-none"
           >取消</button>
           <button
             type="submit"
-            class="px-4 py-1.5 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+            class="px-4 py-1.5 rounded-sm bg-yellow-300 hover:bg-yellow-400 text-slate-950 text-xs font-bold cursor-pointer focus:outline-none"
           >復活</button>
         </div>
       </form>
@@ -456,13 +501,13 @@
     } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
     const CATEGORIES = [
-      { id: 'make-art', name: '做圖' },
-      { id: 'revise-art', name: '批改圖' },
-      { id: 'make-doc', name: '做文件' },
-      { id: 'remind-contact', name: '提醒/聯絡' },
-      { id: 'order-stock', name: '落單補料' },
-      { id: 'ship-recv', name: '出貨/收貨' },
-      { id: 'personal', name: '私人事務' }
+      { id: 'make-art', name: '做圖', emoji: '🎨' },
+      { id: 'revise-art', name: '批改圖', emoji: '✂️' },
+      { id: 'make-doc', name: '做文件', emoji: '📄' },
+      { id: 'remind-contact', name: '提醒/聯絡', emoji: '🔔' },
+      { id: 'order-stock', name: '落單補料', emoji: '📦' },
+      { id: 'ship-recv', name: '出貨/收貨', emoji: '🚚' },
+      { id: 'personal', name: '私人事務', emoji: '🏠' }
     ];
 
     const CACHE_KEY = 'grid_diary_hk_db_cache_v1';
@@ -611,16 +656,16 @@
       if (!badge) return;
       if (mode === 'synced') {
         badge.textContent = 'DB 已同步';
-        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm border border-emerald-300 bg-emerald-50 text-emerald-900 text-[11px] font-bold select-none';
+        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-950 text-[11px] font-bold select-none';
       } else if (mode === 'saving') {
         badge.textContent = 'DB 儲存中';
-        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm border border-amber-300 bg-amber-50 text-amber-900 text-[11px] font-bold select-none';
+        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm bg-yellow-300 text-slate-950 text-[11px] font-bold select-none';
       } else if (mode === 'offline') {
         badge.textContent = 'DB 離線';
-        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm border border-rose-300 bg-rose-50 text-rose-800 text-[11px] font-bold select-none';
+        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm bg-rose-100 text-rose-800 text-[11px] font-bold select-none';
       } else {
         badge.textContent = 'DB 連線中';
-        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm border border-slate-300 bg-slate-100 text-slate-700 text-[11px] font-bold select-none';
+        badge.className = 'font-mono-num px-2 py-0.5 rounded-sm bg-slate-100 text-slate-700 text-[11px] font-bold select-none';
       }
     }
 
@@ -1018,7 +1063,7 @@
         const stripe = idx % 2 === 0 ? 'row-stripe-even' : 'row-stripe-odd';
         return `
           <div class="min-h-[168px] px-1 py-2 ${stripe} flex items-center justify-center">
-            <span class="vertical-cat-text text-xs font-bold text-slate-900 select-none">${escapeHtml(cat.name)}</span>
+            <span class="vertical-cat-text text-xs font-bold text-slate-900 select-none">${escapeHtml(cat.emoji ? `${cat.emoji} ${cat.name}` : cat.name)}</span>
           </div>
         `;
       }).join('');
@@ -1070,7 +1115,7 @@
                 <button
                   type="button"
                   onclick="focusQuickInput('${quickInputId}')"
-                  class="shrink-0 w-6 h-6 rounded-sm border border-slate-300 bg-white hover:bg-slate-900 hover:text-white text-slate-800 text-xs font-bold flex items-center justify-center transition cursor-pointer"
+                  class="shrink-0 w-6 h-6 rounded-sm bg-yellow-300 hover:bg-yellow-400 text-slate-950 text-xs font-bold flex items-center justify-center transition cursor-pointer focus:outline-none"
                 >+</button>
                 <input
                   id="${quickInputId}"
@@ -1089,10 +1134,10 @@
 
     function renderActiveCard(card) {
       const timeBadge = card.time
-        ? `<span class="font-mono-num px-1.5 py-0.5 rounded-sm bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold">${escapeHtml(card.time)}</span>`
+        ? `<span class="font-mono-num px-2 py-0.5 rounded-sm bg-yellow-300 text-slate-950 text-[11px] font-bold shadow-[0_1px_0_rgba(202,138,4,0.3)]">${escapeHtml(card.time)}</span>`
         : '';
       const calBadge = card.addedCalendar
-        ? `<span class="px-1.5 py-0.5 rounded-sm bg-sky-100 border border-sky-300 text-sky-900 text-[10px] font-bold">日曆</span>`
+        ? `<span class="px-1.5 py-0.5 rounded-sm bg-yellow-200 text-slate-950 text-[10px] font-bold">日曆</span>`
         : '';
       const noteText = card.note
         ? `<div class="text-[11px] text-slate-600 mt-1 break-words">${escapeHtml(card.note)}</div>`
@@ -1112,17 +1157,17 @@
             <button
               type="button"
               onclick="markCardDone('${card.id}')"
-              class="px-1.5 py-0.5 rounded-sm bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-bold transition cursor-pointer"
+              class="px-2 py-0.5 rounded-sm bg-emerald-100 hover:bg-emerald-200 text-emerald-950 text-[11px] font-bold transition cursor-pointer focus:outline-none"
             >完成</button>
             <button
               type="button"
               onclick="openGCalModal('${card.id}')"
-              class="px-1.5 py-0.5 rounded-sm bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 text-[11px] font-bold transition cursor-pointer"
+              class="px-2 py-0.5 rounded-sm bg-yellow-200 hover:bg-yellow-300 text-slate-950 text-[11px] font-bold transition cursor-pointer focus:outline-none"
             >+ 日曆</button>
             <button
               type="button"
               onclick="removeCard('${card.id}')"
-              class="px-1.5 py-0.5 rounded-sm bg-slate-50 hover:bg-rose-50 border border-slate-300 hover:border-rose-300 text-slate-700 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer"
+              class="px-2 py-0.5 rounded-sm bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
             >刪</button>
           </div>
 
@@ -1130,10 +1175,10 @@
             contenteditable="true"
             onblur="handleCardTitleBlur('${card.id}', this.innerText)"
             onkeydown="handleCardTitleKeydown(event, this)"
-            class="text-xs sm:text-[13px] font-bold text-slate-950 leading-snug focus:outline-none focus:bg-slate-50 px-0.5 rounded-sm"
-          >${escapeHtml(card.title)}</div>
+            class="text-xs sm:text-[13px] font-bold text-slate-950 leading-snug focus:outline-none focus:bg-yellow-50 px-0.5 rounded-sm"
+          ><span class="yellow-highlight">${escapeHtml(card.title)}</span></div>
 
-          ${(timeBadge || calBadge) ? `<div class="flex flex-wrap items-center gap-1 mt-1">${timeBadge}${calBadge}</div>` : ''}
+          ${(timeBadge || calBadge) ? `<div class="flex flex-wrap items-center gap-1 mt-1.5">${timeBadge}${calBadge}</div>` : ''}
           ${noteText}
         </div>
       `;
@@ -1339,11 +1384,12 @@
 
       container.innerHTML = doneCards.map(card => {
         const cat = CATEGORIES.find(c => c.id === card.category);
+        const catLabel = cat ? `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name}` : card.category;
         return `
           <div class="rounded-sm border border-slate-300 bg-[#f7f8fa] p-3 flex flex-col justify-between gap-2.5">
             <div>
               <div class="flex items-center justify-between text-[11px] font-mono-num font-bold text-slate-600">
-                <span>${escapeHtml(cat ? cat.name : card.category)}</span>
+                <span>${escapeHtml(catLabel)}</span>
                 <span>${escapeHtml(card.date)}${card.time ? ' ' + escapeHtml(card.time) : ''}</span>
               </div>
               <div class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(card.title)}</div>
@@ -1354,12 +1400,12 @@
               <button
                 type="button"
                 onclick="openReviveModal('${card.id}')"
-                class="px-2.5 py-1 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
+                class="px-2.5 py-1 rounded-sm bg-yellow-300 hover:bg-yellow-400 text-slate-950 text-xs font-bold transition cursor-pointer focus:outline-none"
               >復活</button>
               <button
                 type="button"
                 onclick="removeCard('${card.id}')"
-                class="px-2 py-1 rounded-sm border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer"
+                class="px-2 py-1 rounded-sm bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer focus:outline-none"
               >刪</button>
             </div>
           </div>
@@ -1430,7 +1476,7 @@
     // + 約會彈窗
     function openMeetModal() {
       const sel = document.getElementById('meet-cat');
-      sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${escapeHtml(c.emoji ? `${c.emoji} ${c.name}` : c.name)}</option>`).join('');
       sel.value = 'remind-contact';
       document.getElementById('meet-date').value = appData.dates[0] || formatYMD(new Date());
       document.getElementById('meet-title').value = '';
@@ -1482,7 +1528,8 @@
       const card = appData.cards.find(c => c.id === cardId);
       if (!card) return;
       const cat = CATEGORIES.find(c => c.id === card.category);
-      const prefix = cat ? `[${cat.name}] ` : '';
+      const catText = cat ? `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name}` : '';
+      const prefix = catText ? `[${catText}] ` : '';
 
       document.getElementById('gcal-card-id').value = card.id;
       document.getElementById('gcal-title').value = `${prefix}${card.title}`;
@@ -1580,7 +1627,7 @@
           <button
             type="button"
             onclick="deleteLinkItem('${link.id}')"
-            class="shrink-0 px-2 py-1 rounded-sm border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer"
+            class="shrink-0 px-2 py-1 rounded-sm bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer focus:outline-none"
           >刪</button>
         </div>
       `).join('');
