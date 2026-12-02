@@ -164,9 +164,9 @@
   <!-- 輕量狀態列 -->
   <div id="status-bar" class="fixed bottom-3 right-3 z-50 hidden rounded-sm bg-slate-900 text-white px-3 py-1.5 text-xs font-mono-num font-semibold shadow-lg"></div>
 
-  <!-- 分頁 1：記事簿主矩陣（逐列包左類別＋右所有日期，確保唔偏移且全日期同一順序） -->
+  <!-- 分頁 1：記事簿主矩陣（逐列包左類別＋右所有日期，彈性高度有字才放高） -->
   <main id="page-board" class="flex-1 flex flex-col max-w-[1920px] w-full mx-auto p-2.5 sm:p-3">
-    <div id="grid-scroller" class="flex-1 rounded-sm border border-slate-300 bg-white overflow-x-auto grid-scroll min-h-[560px]">
+    <div id="grid-scroller" class="flex-1 rounded-sm border border-slate-300 bg-white overflow-x-auto grid-scroll min-h-[420px]">
       <div class="min-w-max flex flex-col">
         <!-- 頂層：左日記角＋右各日期日記格 -->
         <div class="h-24 sm:h-28 flex border-b border-slate-300 bg-slate-50">
@@ -495,7 +495,7 @@
       { id: 'personal', name: '私人事務', emoji: '🏠' }
     ];
 
-    const CACHE_KEY = 'grid_diary_hk_shared_cache_v3';
+    const CACHE_KEY = 'grid_diary_hk_shared_cache_v4';
     const SHARED_SPACE_ID = 'main';
     let draggedId = null;
     let dragOverCardId = null;
@@ -1088,7 +1088,6 @@
       }
     }
 
-    // 移動成個類別列：所有日期欄一齊按同一新順序排列
     function moveCategoryRow(catId, delta) {
       const order = normalizeCategoryOrder(appData.categoryOrder);
       const idx = order.indexOf(catId);
@@ -1139,7 +1138,7 @@
         const isLast = rowIdx === orderedCats.length - 1;
 
         const leftCellHtml = `
-          <div class="w-11 sm:w-12 shrink-0 border-r border-slate-300 bg-slate-100 ${rowStripe} px-0.5 py-1.5 flex flex-col items-center justify-between sticky left-0 z-10">
+          <div class="w-11 sm:w-12 shrink-0 border-r border-slate-300 bg-slate-100 ${rowStripe} px-0.5 py-1 flex flex-col items-center justify-between sticky left-0 z-10">
             <button
               type="button"
               onclick="moveCategoryRow('${cat.id}', -1)"
@@ -1162,6 +1161,7 @@
             .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
           const quickInputId = `quick-${cat.id}-${ymd}`;
+          const hasCards = cardsInCell.length > 0;
 
           return `
             <div
@@ -1172,11 +1172,9 @@
               ondragover="handleCellDragOver(event)"
               ondragleave="handleCellDragLeave(event)"
               ondrop="handleCellDrop(event, '${ymd}', '${cat.id}')"
-              class="w-64 sm:w-72 shrink-0 h-[220px] border-r border-slate-300 ${rowStripe} p-1.5 flex flex-col justify-between gap-1.5 transition"
+              class="w-64 sm:w-72 shrink-0 min-h-[92px] h-auto border-r border-slate-300 ${rowStripe} p-1.5 flex flex-col justify-between gap-1.5 transition"
             >
-              <div class="flex-1 min-h-0 overflow-y-auto cell-cards-scroll pr-0.5 flex flex-col gap-1.5">
-                ${cardsInCell.map(card => renderActiveCard(card)).join('')}
-              </div>
+              ${hasCards ? `<div class="flex flex-col gap-1">${cardsInCell.map(card => renderActiveCard(card)).join('')}</div>` : ''}
 
               <div class="shrink-0 flex items-center">
                 <input
@@ -1190,7 +1188,7 @@
           `;
         }).join('');
 
-        return `<div class="flex items-stretch">${leftCellHtml}${cellsHtml}</div>`;
+        return `<div class="flex items-stretch min-h-[92px]">${leftCellHtml}${cellsHtml}</div>`;
       }).join('');
     }
 
@@ -1211,7 +1209,7 @@
           ondragover="handleCardDragOver(event, '${card.id}')"
           ondragleave="handleCardDragLeave(event)"
           ondragend="handleCardDragEnd(event)"
-          class="py-1 border-b border-slate-200/80 transition cursor-grab active:cursor-grabbing"
+          class="py-0.5 border-b border-slate-200/80 transition cursor-grab active:cursor-grabbing"
         >
           <div class="flex items-center gap-1">
             <div
