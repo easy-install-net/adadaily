@@ -57,6 +57,34 @@
       border-radius: 2px;
       box-shadow: 0 1px 0 rgba(202, 138, 4, 0.35);
     }
+    /* 只有標題有框 */
+    .title-box {
+      border: 1px solid #94a3b8;
+      border-radius: 2px;
+      padding: 0.22rem 0.35rem;
+      background-color: #ffffff;
+    }
+    .title-box:focus {
+      outline: none;
+      border-color: #0f172a;
+      box-shadow: 0 0 0 1px #0f172a;
+    }
+    /* 備註只用輕微底線打字位 */
+    .note-line-input {
+      border: 0;
+      border-bottom: 1px dashed #cbd5e1;
+      background: transparent;
+      padding: 0.15rem 0.1rem;
+      font-size: 11px;
+      line-height: 1.35;
+      color: #475569;
+      width: 100%;
+    }
+    .note-line-input:focus {
+      outline: none;
+      border-bottom-color: #64748b;
+      color: #0f172a;
+    }
     .cell-drop-target {
       background-color: #e0f2fe !important;
       box-shadow: inset 0 0 0 2px #0284c7;
@@ -835,6 +863,8 @@
           getUserCol('cards'),
           snap => {
             isRemoteApplying = true;
+            const activeEdit = document.activeElement;
+            const activeCardId = activeEdit ? activeEdit.closest('[data-card-id]')?.getAttribute('data-card-id') : null;
             const list = [];
             snap.forEach(d => {
               const row = d.data();
@@ -852,7 +882,9 @@
             });
             appData.cards = list;
             writeCache();
-            renderBoard();
+            if (!activeCardId) {
+              renderBoard();
+            }
             renderDonePage();
             updateDoneBadge();
             isRemoteApplying = false;
@@ -1064,7 +1096,7 @@
               ondrop="handleCellDrop(event, '${ymd}', '${cat.id}')"
               class="w-64 sm:w-72 shrink-0 min-h-[168px] border-r border-slate-300 ${rowStripe} p-2 flex flex-col justify-between gap-2 transition"
             >
-              <div class="flex flex-col gap-1.5">
+              <div class="flex flex-col gap-2">
                 ${cardsInCell.map(card => renderActiveCard(card)).join('')}
               </div>
 
@@ -1091,21 +1123,19 @@
       const calBadge = card.addedCalendar
         ? `<span class="px-1.5 py-0.5 rounded-sm bg-yellow-200 text-slate-950 text-[10px] font-bold">日曆</span>`
         : '';
-      const noteText = card.note
-        ? `<div class="text-[11px] text-slate-600 mt-1 break-words">${escapeHtml(card.note)}</div>`
-        : '';
 
       return `
         <div
           id="${card.id}"
+          data-card-id="${card.id}"
           draggable="true"
           ondragstart="handleCardDragStart(event, '${card.id}')"
           ondragover="handleCardDragOver(event, '${card.id}')"
           ondragleave="handleCardDragLeave(event)"
           ondragend="handleCardDragEnd(event)"
-          class="rounded-sm border border-slate-300 bg-white hover:border-slate-500 p-2 shadow-[0_1px_0_rgba(15,23,42,0.04)] transition cursor-grab active:cursor-grabbing"
+          class="py-1.5 border-b border-slate-200/80 transition cursor-grab active:cursor-grabbing"
         >
-          <div class="flex items-center justify-end gap-2 pb-1.5 mb-1.5 border-b border-slate-100">
+          <div class="flex items-center justify-end gap-2 mb-1">
             <button
               type="button"
               onclick="markCardDone('${card.id}')"
@@ -1127,11 +1157,20 @@
             contenteditable="true"
             onblur="handleCardTitleBlur('${card.id}', this.innerText)"
             onkeydown="handleCardTitleKeydown(event, this)"
-            class="text-xs sm:text-[13px] font-bold text-slate-950 leading-snug focus:outline-none focus:bg-yellow-50 px-0.5 rounded-sm"
+            class="title-box text-xs sm:text-[13px] font-bold text-slate-950 leading-snug"
           ><span class="yellow-highlight">${escapeHtml(card.title)}</span></div>
 
-          ${(timeBadge || calBadge) ? `<div class="flex flex-wrap items-center gap-1 mt-1.5">${timeBadge}${calBadge}</div>` : ''}
-          ${noteText}
+          ${(timeBadge || calBadge) ? `<div class="flex flex-wrap items-center gap-1 mt-1">${timeBadge}${calBadge}</div>` : ''}
+
+          <div class="mt-1">
+            <input
+              type="text"
+              value="${escapeHtml(card.note || '')}"
+              onblur="handleCardNoteBlur('${card.id}', this.value)"
+              onkeydown="handleCardNoteKeydown(event, this)"
+              class="note-line-input"
+            />
+          </div>
         </div>
       `;
     }
@@ -1196,6 +1235,24 @@
       }
       if (card.title !== title) {
         card.title = title;
+        persistCard(card);
+      }
+      renderBoard();
+    }
+
+    function handleCardNoteKeydown(e, el) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.blur();
+      }
+    }
+
+    function handleCardNoteBlur(cardId, raw) {
+      const note = String(raw || '').trim();
+      const card = appData.cards.find(c => c.id === cardId);
+      if (!card) return;
+      if ((card.note || '') !== note) {
+        card.note = note;
         persistCard(card);
       }
     }
@@ -1342,7 +1399,7 @@
                 <span>${escapeHtml(catLabel)}</span>
                 <span>${escapeHtml(card.date)}${card.time ? ' ' + escapeHtml(card.time) : ''}</span>
               </div>
-              <div class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(card.title)}</div>
+              <div class="title-box text-sm font-bold text-slate-900 mt-1">${escapeHtml(card.title)}</div>
               ${card.note ? `<div class="text-xs text-slate-600 mt-1">${escapeHtml(card.note)}</div>` : ''}
             </div>
 
@@ -1635,6 +1692,8 @@
       handleCellSpotClick,
       handleCardTitleKeydown,
       handleCardTitleBlur,
+      handleCardNoteKeydown,
+      handleCardNoteBlur,
       markCardDone,
       removeCard,
       handleCardDragStart,
