@@ -496,13 +496,13 @@
       { id: 'personal', name: '私人事務', emoji: '🏠' }
     ];
 
-    const CACHE_KEY = 'grid_diary_hk_db_cache_v1';
+    const CACHE_KEY = 'grid_diary_hk_shared_cache_v1';
+    const SHARED_SPACE_ID = 'main';
     let draggedId = null;
     let dragOverCardId = null;
     let dragInsertAfter = false;
     let db = null;
     let auth = null;
-    let currentUser = null;
     let appId = 'adadaily';
     let dbReady = false;
     let isRemoteApplying = false;
@@ -656,20 +656,21 @@
       }
     }
 
-    function getUserCol(colName) {
-      return collection(db, 'artifacts', appId, 'users', currentUser.uid, colName);
+    // 共用資料庫路徑：artifacts/{appId}/shared_board/{SHARED_SPACE_ID}/{colName}
+    function getSharedCol(colName) {
+      return collection(db, 'artifacts', appId, 'shared_board', SHARED_SPACE_ID, colName);
     }
 
-    function getUserDoc(colName, docId) {
-      return doc(db, 'artifacts', appId, 'users', currentUser.uid, colName, docId);
+    function getSharedDoc(colName, docId) {
+      return doc(db, 'artifacts', appId, 'shared_board', SHARED_SPACE_ID, colName, docId);
     }
 
     async function persistMeta() {
       writeCache();
-      if (!dbReady || !currentUser || isRemoteApplying) return;
+      if (!dbReady || isRemoteApplying) return;
       setDbBadge('saving');
       try {
-        await setDoc(getUserDoc('planner_meta', 'config'), {
+        await setDoc(getSharedDoc('planner_meta', 'config'), {
           dates: appData.dates,
           updatedAt: Date.now()
         }, { merge: true });
@@ -691,10 +692,10 @@
 
     async function persistCard(card) {
       writeCache();
-      if (!dbReady || !currentUser || isRemoteApplying || !card) return;
+      if (!dbReady || isRemoteApplying || !card) return;
       setDbBadge('saving');
       try {
-        await setDoc(getUserDoc('cards', card.id), {
+        await setDoc(getSharedDoc('cards', card.id), {
           id: card.id,
           date: card.date,
           category: card.category,
@@ -716,10 +717,10 @@
 
     async function deleteCardFromDb(cardId) {
       writeCache();
-      if (!dbReady || !currentUser || isRemoteApplying || !cardId) return;
+      if (!dbReady || isRemoteApplying || !cardId) return;
       setDbBadge('saving');
       try {
-        await deleteDoc(getUserDoc('cards', cardId));
+        await deleteDoc(getSharedDoc('cards', cardId));
         setDbBadge('synced');
       } catch (err) {
         console.error('刪除卡片失敗:', err);
@@ -729,10 +730,10 @@
 
     async function persistDiary(ymd, text) {
       writeCache();
-      if (!dbReady || !currentUser || isRemoteApplying || !ymd) return;
+      if (!dbReady || isRemoteApplying || !ymd) return;
       setDbBadge('saving');
       try {
-        await setDoc(getUserDoc('diaries', ymd), {
+        await setDoc(getSharedDoc('diaries', ymd), {
           date: ymd,
           text: String(text || ''),
           updatedAt: Date.now()
@@ -754,10 +755,10 @@
 
     async function persistLink(link) {
       writeCache();
-      if (!dbReady || !currentUser || isRemoteApplying || !link) return;
+      if (!dbReady || isRemoteApplying || !link) return;
       setDbBadge('saving');
       try {
-        await setDoc(getUserDoc('links', link.id), {
+        await setDoc(getSharedDoc('links', link.id), {
           id: link.id,
           name: link.name,
           url: link.url,
@@ -773,10 +774,10 @@
 
     async function deleteLinkFromDb(linkId) {
       writeCache();
-      if (!dbReady || !currentUser || isRemoteApplying || !linkId) return;
+      if (!dbReady || isRemoteApplying || !linkId) return;
       setDbBadge('saving');
       try {
-        await deleteDoc(getUserDoc('links', linkId));
+        await deleteDoc(getSharedDoc('links', linkId));
         setDbBadge('synced');
       } catch (err) {
         console.error('刪除連結失敗:', err);
@@ -785,10 +786,10 @@
     }
 
     async function seedInitialCloudIfEmpty() {
-      const metaRef = getUserDoc('planner_meta', 'config');
+      const metaRef = getSharedDoc('planner_meta', 'config');
       const metaSnap = await getDoc(metaRef);
-      const cardsSnap = await getDocs(getUserCol('cards'));
-      const linksSnap = await getDocs(getUserCol('links'));
+      const cardsSnap = await getDocs(getSharedCol('cards'));
+      const linksSnap = await getDocs(getSharedCol('links'));
 
       if (!metaSnap.exists() && cardsSnap.empty && linksSnap.empty) {
         const seed = buildInitialData();
@@ -796,13 +797,13 @@
         writeCache();
         await setDoc(metaRef, { dates: seed.dates, updatedAt: Date.now() }, { merge: true });
         for (const [ymd, text] of Object.entries(seed.diaries)) {
-          await setDoc(getUserDoc('diaries', ymd), { date: ymd, text, updatedAt: Date.now() }, { merge: true });
+          await setDoc(getSharedDoc('diaries', ymd), { date: ymd, text, updatedAt: Date.now() }, { merge: true });
         }
         for (const card of seed.cards) {
-          await setDoc(getUserDoc('cards', card.id), { ...card, updatedAt: Date.now() }, { merge: true });
+          await setDoc(getSharedDoc('cards', card.id), { ...card, updatedAt: Date.now() }, { merge: true });
         }
         for (const link of seed.links) {
-          await setDoc(getUserDoc('links', link.id), { ...link, updatedAt: Date.now() }, { merge: true });
+          await setDoc(getSharedDoc('links', link.id), { ...link, updatedAt: Date.now() }, { merge: true });
         }
       }
     }
@@ -813,7 +814,7 @@
       });
       unsubscribers.length = 0;
 
-      const metaRef = getUserDoc('planner_meta', 'config');
+      const metaRef = getSharedDoc('planner_meta', 'config');
       unsubscribers.push(
         onSnapshot(
           metaRef,
@@ -838,9 +839,11 @@
 
       unsubscribers.push(
         onSnapshot(
-          getUserCol('diaries'),
+          getSharedCol('diaries'),
           snap => {
             isRemoteApplying = true;
+            const activeEl = document.activeElement;
+            const isTypingDiary = activeEl && activeEl.tagName === 'INPUT' && !activeEl.closest('[data-card-id]');
             const nextDiaries = {};
             snap.forEach(d => {
               const row = d.data();
@@ -849,7 +852,9 @@
             });
             appData.diaries = nextDiaries;
             writeCache();
-            renderBoard();
+            if (!isTypingDiary && !draggedId) {
+              renderBoard();
+            }
             isRemoteApplying = false;
             setDbBadge('synced');
           },
@@ -862,7 +867,7 @@
 
       unsubscribers.push(
         onSnapshot(
-          getUserCol('cards'),
+          getSharedCol('cards'),
           snap => {
             isRemoteApplying = true;
             const activeEdit = document.activeElement;
@@ -901,7 +906,7 @@
 
       unsubscribers.push(
         onSnapshot(
-          getUserCol('links'),
+          getSharedCol('links'),
           snap => {
             isRemoteApplying = true;
             const list = [];
@@ -952,14 +957,14 @@
           await signInAnonymously(auth);
         }
 
-        currentUser = auth.currentUser || await new Promise(resolve => {
+        await (auth.currentUser || new Promise(resolve => {
           const unsub = onAuthStateChanged(auth, u => {
             if (u) {
               unsub();
               resolve(u);
             }
           });
-        });
+        }));
 
         dbReady = true;
         await seedInitialCloudIfEmpty();
