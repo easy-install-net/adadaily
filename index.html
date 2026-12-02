@@ -32,20 +32,22 @@
     .row-stripe-odd {
       background-color: #f7f8fa;
     }
-    .grid-scroll::-webkit-scrollbar {
-      height: 10px;
-      width: 10px;
+    .grid-scroll::-webkit-scrollbar,
+    .cell-cards-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 6px;
     }
-    .grid-scroll::-webkit-scrollbar-track {
+    .grid-scroll::-webkit-scrollbar-track,
+    .cell-cards-scroll::-webkit-scrollbar-track {
       background: #f1f5f9;
-      border-top: 1px solid #e2e8f0;
-      border-left: 1px solid #e2e8f0;
     }
-    .grid-scroll::-webkit-scrollbar-thumb {
+    .grid-scroll::-webkit-scrollbar-thumb,
+    .cell-cards-scroll::-webkit-scrollbar-thumb {
       background: #cbd5e1;
       border-radius: 2px;
     }
-    .grid-scroll::-webkit-scrollbar-thumb:hover {
+    .grid-scroll::-webkit-scrollbar-thumb:hover,
+    .cell-cards-scroll::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
     .yellow-highlight {
@@ -53,14 +55,14 @@
       color: #0f172a;
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
-      padding: 0.05rem 0.28rem;
+      padding: 0.02rem 0.24rem;
       border-radius: 2px;
       box-shadow: 0 1px 0 rgba(202, 138, 4, 0.35);
     }
     .title-box {
       border: 1px solid #94a3b8;
       border-radius: 2px;
-      padding: 0.22rem 0.35rem;
+      padding: 0.16rem 0.3rem;
       background-color: #ffffff;
     }
     .title-box:focus {
@@ -72,9 +74,9 @@
       border: 0;
       border-bottom: 1px dashed #cbd5e1;
       background: transparent;
-      padding: 0.15rem 0.1rem;
+      padding: 0.08rem 0.05rem;
       font-size: 11px;
-      line-height: 1.35;
+      line-height: 1.25;
       color: #475569;
       width: 100%;
     }
@@ -496,7 +498,7 @@
       { id: 'personal', name: '私人事務', emoji: '🏠' }
     ];
 
-    const CACHE_KEY = 'grid_diary_hk_shared_cache_v1';
+    const CACHE_KEY = 'grid_diary_hk_shared_cache_v2';
     const SHARED_SPACE_ID = 'main';
     let draggedId = null;
     let dragOverCardId = null;
@@ -508,6 +510,7 @@
     let isRemoteApplying = false;
     let metaSaveTimer = null;
     const diarySaveTimers = {};
+    const deletedCardIds = new Set();
     const unsubscribers = [];
 
     const ADA_FIREBASE_CONFIG = {
@@ -656,7 +659,6 @@
       }
     }
 
-    // 共用資料庫路徑：artifacts/{appId}/shared_board/{SHARED_SPACE_ID}/{colName}
     function getSharedCol(colName) {
       return collection(db, 'artifacts', appId, 'shared_board', SHARED_SPACE_ID, colName);
     }
@@ -691,8 +693,9 @@
     }
 
     async function persistCard(card) {
+      if (!card || deletedCardIds.has(card.id)) return;
       writeCache();
-      if (!dbReady || isRemoteApplying || !card) return;
+      if (!dbReady || isRemoteApplying) return;
       setDbBadge('saving');
       try {
         await setDoc(getSharedDoc('cards', card.id), {
@@ -716,15 +719,24 @@
     }
 
     async function deleteCardFromDb(cardId) {
+      if (!cardId) return;
+      deletedCardIds.add(cardId);
+      appData.cards = appData.cards.filter(c => c.id !== cardId);
       writeCache();
-      if (!dbReady || isRemoteApplying || !cardId) return;
+      if (!dbReady) {
+        deletedCardIds.delete(cardId);
+        return;
+      }
       setDbBadge('saving');
       try {
         await deleteDoc(getSharedDoc('cards', cardId));
+        writeCache();
         setDbBadge('synced');
       } catch (err) {
         console.error('刪除卡片失敗:', err);
         setDbBadge('offline');
+      } finally {
+        setTimeout(() => deletedCardIds.delete(cardId), 2000);
       }
     }
 
@@ -819,7 +831,7 @@
         onSnapshot(
           metaRef,
           snap => {
-            if (!snap.exists()) return;
+            if (!snap.exists() || snap.metadata.hasPendingWrites) return;
             const data = snap.data();
             if (Array.isArray(data.dates) && data.dates.length > 0) {
               isRemoteApplying = true;
@@ -841,6 +853,7 @@
         onSnapshot(
           getSharedCol('diaries'),
           snap => {
+            if (snap.metadata.hasPendingWrites) return;
             isRemoteApplying = true;
             const activeEl = document.activeElement;
             const isTypingDiary = activeEl && activeEl.tagName === 'INPUT' && !activeEl.closest('[data-card-id]');
@@ -869,14 +882,17 @@
         onSnapshot(
           getSharedCol('cards'),
           snap => {
+            if (snap.metadata.hasPendingWrites) return;
             isRemoteApplying = true;
             const activeEdit = document.activeElement;
             const activeCardId = activeEdit ? activeEdit.closest('[data-card-id]')?.getAttribute('data-card-id') : null;
             const list = [];
             snap.forEach(d => {
+              const id = d.id;
+              if (deletedCardIds.has(id)) return;
               const row = d.data();
               list.push({
-                id: row.id || d.id,
+                id: row.id || id,
                 date: row.date || formatYMD(new Date()),
                 category: row.category || 'make-art',
                 title: row.title || '',
@@ -908,6 +924,7 @@
         onSnapshot(
           getSharedCol('links'),
           snap => {
+            if (snap.metadata.hasPendingWrites) return;
             isRemoteApplying = true;
             const list = [];
             snap.forEach(d => {
@@ -1058,7 +1075,7 @@
       document.getElementById('left-categories').innerHTML = CATEGORIES.map((cat, idx) => {
         const stripe = idx % 2 === 0 ? 'row-stripe-even' : 'row-stripe-odd';
         return `
-          <div class="min-h-[168px] px-1 py-2 ${stripe} flex items-center justify-center">
+          <div class="h-[220px] px-1 py-2 ${stripe} flex items-center justify-center shrink-0">
             <span class="vertical-cat-text text-xs font-bold text-slate-900 select-none">${escapeHtml(cat.emoji ? `${cat.emoji} ${cat.name}` : cat.name)}</span>
           </div>
         `;
@@ -1102,13 +1119,13 @@
               ondragover="handleCellDragOver(event)"
               ondragleave="handleCellDragLeave(event)"
               ondrop="handleCellDrop(event, '${ymd}', '${cat.id}')"
-              class="w-64 sm:w-72 shrink-0 min-h-[168px] border-r border-slate-300 ${rowStripe} p-2 flex flex-col justify-between gap-2 transition"
+              class="w-64 sm:w-72 shrink-0 h-[220px] border-r border-slate-300 ${rowStripe} p-1.5 flex flex-col justify-between gap-1.5 transition"
             >
-              <div class="flex flex-col gap-2">
+              <div class="flex-1 min-h-0 overflow-y-auto cell-cards-scroll pr-0.5 flex flex-col gap-1.5">
                 ${cardsInCell.map(card => renderActiveCard(card)).join('')}
               </div>
 
-              <div class="pt-0.5 flex items-center">
+              <div class="shrink-0 flex items-center">
                 <input
                   id="${quickInputId}"
                   type="text"
@@ -1126,7 +1143,7 @@
 
     function renderActiveCard(card) {
       const timeBadge = card.time
-        ? `<span class="font-mono-num px-2 py-0.5 rounded-sm bg-yellow-300 text-slate-950 text-[11px] font-bold shadow-[0_1px_0_rgba(202,138,4,0.3)]">${escapeHtml(card.time)}</span>`
+        ? `<span class="font-mono-num px-1.5 py-0.5 rounded-sm bg-yellow-300 text-slate-950 text-[10px] font-bold">${escapeHtml(card.time)}</span>`
         : '';
       const calBadge = card.addedCalendar
         ? `<span class="px-1.5 py-0.5 rounded-sm bg-yellow-200 text-slate-950 text-[10px] font-bold">日曆</span>`
@@ -1141,18 +1158,25 @@
           ondragover="handleCardDragOver(event, '${card.id}')"
           ondragleave="handleCardDragLeave(event)"
           ondragend="handleCardDragEnd(event)"
-          class="py-1.5 border-b border-slate-200/80 transition cursor-grab active:cursor-grabbing"
+          class="py-1 border-b border-slate-200/80 transition cursor-grab active:cursor-grabbing"
         >
-          <div
-            contenteditable="true"
-            onblur="handleCardTitleBlur('${card.id}', this.innerText)"
-            onkeydown="handleCardTitleKeydown(event, this)"
-            class="title-box text-xs sm:text-[13px] font-bold text-slate-950 leading-snug"
-          ><span class="yellow-highlight">${escapeHtml(card.title)}</span></div>
+          <div class="flex items-center gap-1">
+            <div
+              contenteditable="true"
+              onblur="handleCardTitleBlur('${card.id}', this.innerText)"
+              onkeydown="handleCardTitleKeydown(event, this)"
+              class="title-box flex-1 min-w-0 text-xs font-bold text-slate-950 leading-snug"
+            ><span class="yellow-highlight">${escapeHtml(card.title)}</span></div>
+            <button
+              type="button"
+              onclick="removeCard('${card.id}')"
+              class="shrink-0 px-0.5 py-0.5 bg-transparent hover:bg-transparent border-0 text-rose-500 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
+            >刪</button>
+          </div>
 
-          ${(timeBadge || calBadge) ? `<div class="flex flex-wrap items-center gap-1 mt-1">${timeBadge}${calBadge}</div>` : ''}
+          ${(timeBadge || calBadge) ? `<div class="flex flex-wrap items-center gap-1 mt-0.5">${timeBadge}${calBadge}</div>` : ''}
 
-          <div class="mt-1">
+          <div class="mt-0.5">
             <input
               type="text"
               value="${escapeHtml(card.note || '')}"
@@ -1160,14 +1184,6 @@
               onkeydown="handleCardNoteKeydown(event, this)"
               class="note-line-input"
             />
-          </div>
-
-          <div class="flex items-center justify-end mt-1">
-            <button
-              type="button"
-              onclick="removeCard('${card.id}')"
-              class="px-0.5 py-0.5 bg-transparent hover:bg-transparent border-0 text-rose-500 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
-            >刪</button>
           </div>
         </div>
       `;
@@ -1265,12 +1281,12 @@
       showStatus('已入完成');
     }
 
-    function removeCard(cardId) {
+    async function removeCard(cardId) {
       appData.cards = appData.cards.filter(c => c.id !== cardId);
       renderBoard();
       renderDonePage();
       updateDoneBadge();
-      deleteCardFromDb(cardId);
+      await deleteCardFromDb(cardId);
       showStatus('已刪除');
     }
 
@@ -1518,12 +1534,14 @@
       showStatus(`復活 → ${followDate}`);
     }
 
-    function clearAllDone() {
+    async function clearAllDone() {
       const doneIds = appData.cards.filter(c => c.completed).map(c => c.id);
       appData.cards = appData.cards.filter(c => !c.completed);
       renderDonePage();
       updateDoneBadge();
-      doneIds.forEach(id => deleteCardFromDb(id));
+      for (const id of doneIds) {
+        await deleteCardFromDb(id);
+      }
       showStatus('已清空');
     }
 
