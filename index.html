@@ -1153,21 +1153,21 @@
           ondragend="handleCardDragEnd(event)"
           class="rounded-sm border border-slate-300 bg-white hover:border-slate-500 p-2 shadow-[0_1px_0_rgba(15,23,42,0.04)] transition cursor-grab active:cursor-grabbing"
         >
-          <div class="flex items-center justify-end gap-1 pb-1.5 mb-1.5 border-b border-slate-100">
+          <div class="flex items-center justify-end gap-2 pb-1.5 mb-1.5 border-b border-slate-100">
             <button
               type="button"
               onclick="markCardDone('${card.id}')"
-              class="px-2 py-0.5 rounded-sm bg-emerald-100 hover:bg-emerald-200 text-emerald-950 text-[11px] font-bold transition cursor-pointer focus:outline-none"
+              class="px-0.5 py-0.5 bg-transparent hover:bg-transparent border-0 text-emerald-600 hover:text-emerald-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
             >完成</button>
             <button
               type="button"
               onclick="openGCalModal('${card.id}')"
-              class="px-2 py-0.5 rounded-sm bg-yellow-200 hover:bg-yellow-300 text-slate-950 text-[11px] font-bold transition cursor-pointer focus:outline-none"
+              class="px-0.5 py-0.5 bg-transparent hover:bg-transparent border-0 text-amber-600 hover:text-amber-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
             >+ 日曆</button>
             <button
               type="button"
               onclick="removeCard('${card.id}')"
-              class="px-2 py-0.5 rounded-sm bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
+              class="px-0.5 py-0.5 bg-transparent hover:bg-transparent border-0 text-rose-500 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
             >刪</button>
           </div>
 
@@ -1396,16 +1396,16 @@
               ${card.note ? `<div class="text-xs text-slate-600 mt-1">${escapeHtml(card.note)}</div>` : ''}
             </div>
 
-            <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-200">
+            <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200">
               <button
                 type="button"
                 onclick="openReviveModal('${card.id}')"
-                class="px-2.5 py-1 rounded-sm bg-yellow-300 hover:bg-yellow-400 text-slate-950 text-xs font-bold transition cursor-pointer focus:outline-none"
+                class="text-xs font-bold text-amber-700 hover:text-amber-950 underline-offset-2 hover:underline transition cursor-pointer focus:outline-none"
               >復活</button>
               <button
                 type="button"
                 onclick="removeCard('${card.id}')"
-                class="px-2 py-1 rounded-sm bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer focus:outline-none"
+                class="text-xs font-bold text-rose-600 hover:text-rose-800 underline-offset-2 hover:underline transition cursor-pointer focus:outline-none"
               >刪</button>
             </div>
           </div>
@@ -1627,7 +1627,7 @@
           <button
             type="button"
             onclick="deleteLinkItem('${link.id}')"
-            class="shrink-0 px-2 py-1 rounded-sm bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-xs font-bold text-slate-700 transition cursor-pointer focus:outline-none"
+            class="shrink-0 text-xs font-bold text-rose-600 hover:text-rose-800 underline-offset-2 hover:underline transition cursor-pointer focus:outline-none"
           >刪</button>
         </div>
       `).join('');
