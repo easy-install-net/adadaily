@@ -57,7 +57,6 @@
       border-radius: 2px;
       box-shadow: 0 1px 0 rgba(202, 138, 4, 0.35);
     }
-    /* 只有標題有框 */
     .title-box {
       border: 1px solid #94a3b8;
       border-radius: 2px;
@@ -69,7 +68,6 @@
       border-color: #0f172a;
       box-shadow: 0 0 0 1px #0f172a;
     }
-    /* 備註只用輕微底線打字位 */
     .note-line-input {
       border: 0;
       border-bottom: 1px dashed #cbd5e1;
@@ -93,8 +91,11 @@
       opacity: 0.45;
       outline: 1px dashed #0284c7;
     }
-    .card-drag-over {
+    .card-drag-over-before {
       border-top: 2px solid #0284c7 !important;
+    }
+    .card-drag-over-after {
+      border-bottom: 2px solid #0284c7 !important;
     }
   </style>
 </head>
@@ -498,6 +499,7 @@
     const CACHE_KEY = 'grid_diary_hk_db_cache_v1';
     let draggedId = null;
     let dragOverCardId = null;
+    let dragInsertAfter = false;
     let db = null;
     let auth = null;
     let currentUser = null;
@@ -882,7 +884,7 @@
             });
             appData.cards = list;
             writeCache();
-            if (!activeCardId) {
+            if (!activeCardId && !draggedId) {
               renderBoard();
             }
             renderDonePage();
@@ -1091,6 +1093,7 @@
               data-cell-date="${ymd}"
               data-cell-cat="${cat.id}"
               onclick="handleCellSpotClick(event, '${quickInputId}')"
+              ondragenter="handleCellDragEnter(event)"
               ondragover="handleCellDragOver(event)"
               ondragleave="handleCellDragLeave(event)"
               ondrop="handleCellDrop(event, '${ymd}', '${cat.id}')"
@@ -1135,24 +1138,6 @@
           ondragend="handleCardDragEnd(event)"
           class="py-1.5 border-b border-slate-200/80 transition cursor-grab active:cursor-grabbing"
         >
-          <div class="flex items-center justify-end gap-2 mb-1">
-            <button
-              type="button"
-              onclick="markCardDone('${card.id}')"
-              class="px-0.5 py-0.5 bg-transparent hover:bg-transparent border-0 text-emerald-600 hover:text-emerald-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
-            >完成</button>
-            <button
-              type="button"
-              onclick="openGCalModal('${card.id}')"
-              class="px-0.5 py-0.5 bg-transparent hover:bg-transparent border-0 text-amber-600 hover:text-amber-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
-            >+ 日曆</button>
-            <button
-              type="button"
-              onclick="removeCard('${card.id}')"
-              class="px-0.5 py-0.5 bg-transparent hover:bg-transparent border-0 text-rose-500 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
-            >刪</button>
-          </div>
-
           <div
             contenteditable="true"
             onblur="handleCardTitleBlur('${card.id}', this.innerText)"
@@ -1170,6 +1155,14 @@
               onkeydown="handleCardNoteKeydown(event, this)"
               class="note-line-input"
             />
+          </div>
+
+          <div class="flex items-center justify-end mt-1">
+            <button
+              type="button"
+              onclick="removeCard('${card.id}')"
+              class="px-0.5 py-0.5 bg-transparent hover:bg-transparent border-0 text-rose-500 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer focus:outline-none"
+            >刪</button>
           </div>
         </div>
       `;
@@ -1276,8 +1269,22 @@
       showStatus('已刪除');
     }
 
+    function clearCardIndicators() {
+      document.querySelectorAll('.card-drag-over-before, .card-drag-over-after').forEach(el => {
+        el.classList.remove('card-drag-over-before', 'card-drag-over-after');
+      });
+    }
+
+    function clearCellIndicators() {
+      document.querySelectorAll('.cell-drop-target').forEach(el => {
+        el.classList.remove('cell-drop-target');
+      });
+    }
+
     function handleCardDragStart(e, cardId) {
       draggedId = cardId;
+      dragOverCardId = null;
+      dragInsertAfter = false;
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', cardId);
       setTimeout(() => {
@@ -1289,26 +1296,39 @@
     function handleCardDragOver(e, targetCardId) {
       e.preventDefault();
       if (!draggedId || draggedId === targetCardId) return;
+      const targetEl = document.getElementById(targetCardId);
+      if (!targetEl) return;
+
+      const rect = targetEl.getBoundingClientRect();
+      const insertAfter = e.clientY > rect.top + rect.height / 2;
       dragOverCardId = targetCardId;
-      document.querySelectorAll('.card-drag-over').forEach(el => el.classList.remove('card-drag-over'));
-      const el = document.getElementById(targetCardId);
-      if (el) el.classList.add('card-drag-over');
+      dragInsertAfter = insertAfter;
+
+      clearCardIndicators();
+      targetEl.classList.add(insertAfter ? 'card-drag-over-after' : 'card-drag-over-before');
+
+      const parentCell = targetEl.closest('[data-cell-date][data-cell-cat]');
+      if (parentCell) {
+        clearCellIndicators();
+        parentCell.classList.add('cell-drop-target');
+      }
     }
 
     function handleCardDragLeave(e) {
       if (e.currentTarget && e.currentTarget.classList) {
-        e.currentTarget.classList.remove('card-drag-over');
+        e.currentTarget.classList.remove('card-drag-over-before', 'card-drag-over-after');
       }
     }
 
     function handleCardDragEnd(e) {
       if (e.target && e.target.classList) e.target.classList.remove('card-dragging');
-      document.querySelectorAll('.cell-drop-target').forEach(el => el.classList.remove('cell-drop-target'));
-      document.querySelectorAll('.card-drag-over').forEach(el => el.classList.remove('card-drag-over'));
+      clearCellIndicators();
+      clearCardIndicators();
       const dz = document.getElementById('board-done-dropzone');
       if (dz) dz.classList.remove('ring-2', 'ring-emerald-600', 'bg-emerald-100');
       draggedId = null;
       dragOverCardId = null;
+      dragInsertAfter = false;
     }
 
     function handleDoneZoneDragOver(e) {
@@ -1328,12 +1348,24 @@
       e.currentTarget.classList.remove('ring-2', 'ring-emerald-600', 'bg-emerald-100');
       const id = draggedId || e.dataTransfer.getData('text/plain');
       if (id) markCardDone(id);
+      draggedId = null;
+      dragOverCardId = null;
+      dragInsertAfter = false;
+    }
+
+    function handleCellDragEnter(e) {
+      e.preventDefault();
+      clearCellIndicators();
+      e.currentTarget.classList.add('cell-drop-target');
     }
 
     function handleCellDragOver(e) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
-      e.currentTarget.classList.add('cell-drop-target');
+      if (!e.currentTarget.classList.contains('cell-drop-target')) {
+        clearCellIndicators();
+        e.currentTarget.classList.add('cell-drop-target');
+      }
     }
 
     function handleCellDragLeave(e) {
@@ -1344,25 +1376,32 @@
 
     function handleCellDrop(e, targetYmd, targetCatId) {
       e.preventDefault();
-      e.currentTarget.classList.remove('cell-drop-target');
-      document.querySelectorAll('.card-drag-over').forEach(el => el.classList.remove('card-drag-over'));
+      e.stopPropagation();
+
+      const cellEl = e.currentTarget;
+      const finalYmd = cellEl.getAttribute('data-cell-date') || targetYmd;
+      const finalCatId = cellEl.getAttribute('data-cell-cat') || targetCatId;
+
+      clearCellIndicators();
+      clearCardIndicators();
 
       const id = draggedId || e.dataTransfer.getData('text/plain');
       const card = appData.cards.find(c => c.id === id);
+      draggedId = null;
       if (!card) return;
 
-      card.date = targetYmd;
-      card.category = targetCatId;
+      card.date = finalYmd;
+      card.category = finalCatId;
       card.completed = false;
 
       const cellList = appData.cards
-        .filter(c => !c.completed && c.date === targetYmd && c.category === targetCatId && c.id !== card.id)
+        .filter(c => !c.completed && c.date === finalYmd && c.category === finalCatId && c.id !== card.id)
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
       if (dragOverCardId && dragOverCardId !== card.id) {
         const idx = cellList.findIndex(c => c.id === dragOverCardId);
         if (idx >= 0) {
-          cellList.splice(idx, 0, card);
+          cellList.splice(dragInsertAfter ? idx + 1 : idx, 0, card);
         } else {
           cellList.push(card);
         }
@@ -1370,13 +1409,16 @@
         cellList.push(card);
       }
 
+      dragOverCardId = null;
+      dragInsertAfter = false;
+
       cellList.forEach((item, index) => {
         item.order = index;
       });
 
       renderBoard();
       cellList.forEach(item => persistCard(item));
-      showStatus(targetYmd);
+      showStatus(finalYmd);
     }
 
     function renderDonePage() {
@@ -1703,6 +1745,7 @@
       handleDoneZoneDragOver,
       handleDoneZoneDragLeave,
       handleDoneZoneDrop,
+      handleCellDragEnter,
       handleCellDragOver,
       handleCellDragLeave,
       handleCellDrop
