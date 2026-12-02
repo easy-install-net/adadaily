@@ -164,23 +164,20 @@
   <!-- 輕量狀態列 -->
   <div id="status-bar" class="fixed bottom-3 right-3 z-50 hidden rounded-sm bg-slate-900 text-white px-3 py-1.5 text-xs font-mono-num font-semibold shadow-lg"></div>
 
-  <!-- 分頁 1：記事簿主矩陣 -->
+  <!-- 分頁 1：記事簿主矩陣（逐列包左類別＋右所有日期，確保唔偏移且全日期同一順序） -->
   <main id="page-board" class="flex-1 flex flex-col max-w-[1920px] w-full mx-auto p-2.5 sm:p-3">
-    <div class="flex-1 rounded-sm border border-slate-300 bg-white overflow-hidden flex min-h-[560px]">
-      <!-- 最左邊窄直欄：7 個固定類別 -->
-      <div class="w-10 sm:w-11 shrink-0 border-r border-slate-300 bg-slate-100 flex flex-col z-10">
-        <div class="h-24 sm:h-28 border-b border-slate-300 bg-slate-200/80 flex items-center justify-center">
-          <span class="vertical-cat-text text-[11px] font-bold text-slate-800 select-none">📓 日記</span>
+    <div id="grid-scroller" class="flex-1 rounded-sm border border-slate-300 bg-white overflow-x-auto grid-scroll min-h-[560px]">
+      <div class="min-w-max flex flex-col">
+        <!-- 頂層：左日記角＋右各日期日記格 -->
+        <div class="h-24 sm:h-28 flex border-b border-slate-300 bg-slate-50">
+          <div class="w-11 sm:w-12 shrink-0 border-r border-slate-300 bg-slate-200/80 flex items-center justify-center sticky left-0 z-20">
+            <span class="vertical-cat-text text-[11px] font-bold text-slate-800 select-none">📓 日記</span>
+          </div>
+          <div id="top-diary-row" class="flex"></div>
         </div>
-        <div id="left-categories" class="flex-1 flex flex-col divide-y divide-slate-300"></div>
-      </div>
 
-      <!-- 右側由左至右延伸的日記與格仔區 -->
-      <div id="grid-scroller" class="flex-1 overflow-x-auto grid-scroll bg-white">
-        <div class="min-w-max flex flex-col">
-          <div id="top-diary-row" class="h-24 sm:h-28 flex border-b border-slate-300 bg-slate-50"></div>
-          <div id="grid-body" class="flex-1 flex flex-col divide-y divide-slate-300"></div>
-        </div>
+        <!-- 下方：按統一類別順序排列，每一列左格＋右各日期格並排 -->
+        <div id="grid-body" class="flex-1 flex flex-col divide-y divide-slate-300"></div>
       </div>
     </div>
   </main>
@@ -488,7 +485,7 @@
       collection
     } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
-    const CATEGORIES = [
+    const DEFAULT_CATEGORIES = [
       { id: 'make-art', name: '做圖', emoji: '🎨' },
       { id: 'revise-art', name: '批改圖', emoji: '✂️' },
       { id: 'make-doc', name: '做文件', emoji: '📄' },
@@ -498,7 +495,7 @@
       { id: 'personal', name: '私人事務', emoji: '🏠' }
     ];
 
-    const CACHE_KEY = 'grid_diary_hk_shared_cache_v2';
+    const CACHE_KEY = 'grid_diary_hk_shared_cache_v3';
     const SHARED_SPACE_ID = 'main';
     let draggedId = null;
     let dragOverCardId = null;
@@ -562,11 +559,29 @@
         .replace(/'/g, '&#39;');
     }
 
+    function normalizeCategoryOrder(orderList) {
+      const validIds = DEFAULT_CATEGORIES.map(c => c.id);
+      const clean = Array.isArray(orderList)
+        ? orderList.filter(id => validIds.includes(id))
+        : [];
+      const unique = [...new Set(clean)];
+      validIds.forEach(id => {
+        if (!unique.includes(id)) unique.push(id);
+      });
+      return unique;
+    }
+
+    function getOrderedCategories() {
+      const order = normalizeCategoryOrder(appData.categoryOrder);
+      return order.map(id => DEFAULT_CATEGORIES.find(c => c.id === id)).filter(Boolean);
+    }
+
     function buildInitialData() {
       const today = formatYMD(new Date());
       const dates = Array.from({ length: 7 }, (_, i) => addDaysYMD(today, i));
       return {
         dates,
+        categoryOrder: DEFAULT_CATEGORIES.map(c => c.id),
         diaries: {
           [today]: ''
         },
@@ -621,6 +636,7 @@
         if (!Array.isArray(parsed.dates) || parsed.dates.length === 0) return buildInitialData();
         return {
           dates: parsed.dates,
+          categoryOrder: normalizeCategoryOrder(parsed.categoryOrder),
           diaries: parsed.diaries || {},
           cards: Array.isArray(parsed.cards) ? parsed.cards : [],
           links: Array.isArray(parsed.links) ? parsed.links : []
@@ -674,11 +690,12 @@
       try {
         await setDoc(getSharedDoc('planner_meta', 'config'), {
           dates: appData.dates,
+          categoryOrder: normalizeCategoryOrder(appData.categoryOrder),
           updatedAt: Date.now()
         }, { merge: true });
         setDbBadge('synced');
       } catch (err) {
-        console.error('儲存日期設定失敗:', err);
+        console.error('儲存設定失敗:', err);
         setDbBadge('offline');
         showStatus('DB 離線');
       }
@@ -807,7 +824,11 @@
         const seed = buildInitialData();
         appData = seed;
         writeCache();
-        await setDoc(metaRef, { dates: seed.dates, updatedAt: Date.now() }, { merge: true });
+        await setDoc(metaRef, {
+          dates: seed.dates,
+          categoryOrder: seed.categoryOrder,
+          updatedAt: Date.now()
+        }, { merge: true });
         for (const [ymd, text] of Object.entries(seed.diaries)) {
           await setDoc(getSharedDoc('diaries', ymd), { date: ymd, text, updatedAt: Date.now() }, { merge: true });
         }
@@ -833,17 +854,20 @@
           snap => {
             if (!snap.exists() || snap.metadata.hasPendingWrites) return;
             const data = snap.data();
+            isRemoteApplying = true;
             if (Array.isArray(data.dates) && data.dates.length > 0) {
-              isRemoteApplying = true;
               appData.dates = data.dates;
-              writeCache();
-              renderBoard();
-              isRemoteApplying = false;
             }
+            if (Array.isArray(data.categoryOrder)) {
+              appData.categoryOrder = normalizeCategoryOrder(data.categoryOrder);
+            }
+            writeCache();
+            renderBoard();
+            isRemoteApplying = false;
             setDbBadge('synced');
           },
           err => {
-            console.error('監聽日期失敗:', err);
+            console.error('監聽設定失敗:', err);
             setDbBadge('offline');
           }
         )
@@ -1064,6 +1088,21 @@
       }
     }
 
+    // 移動成個類別列：所有日期欄一齊按同一新順序排列
+    function moveCategoryRow(catId, delta) {
+      const order = normalizeCategoryOrder(appData.categoryOrder);
+      const idx = order.indexOf(catId);
+      if (idx < 0) return;
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= order.length) return;
+      const [moved] = order.splice(idx, 1);
+      order.splice(targetIdx, 0, moved);
+      appData.categoryOrder = order;
+      renderBoard();
+      scheduleMetaSave();
+      showStatus('已重排');
+    }
+
     function updateDoneBadge() {
       const count = appData.cards.filter(c => c.completed).length;
       document.getElementById('header-done-count').textContent = String(count);
@@ -1071,15 +1110,6 @@
 
     function renderBoard() {
       updateDoneBadge();
-
-      document.getElementById('left-categories').innerHTML = CATEGORIES.map((cat, idx) => {
-        const stripe = idx % 2 === 0 ? 'row-stripe-even' : 'row-stripe-odd';
-        return `
-          <div class="h-[220px] px-1 py-2 ${stripe} flex items-center justify-center shrink-0">
-            <span class="vertical-cat-text text-xs font-bold text-slate-900 select-none">${escapeHtml(cat.emoji ? `${cat.emoji} ${cat.name}` : cat.name)}</span>
-          </div>
-        `;
-      }).join('');
 
       document.getElementById('top-diary-row').innerHTML = appData.dates.map(ymd => {
         const info = getDateDisplay(ymd);
@@ -1100,9 +1130,32 @@
         `;
       }).join('');
 
+      const orderedCats = getOrderedCategories();
       const activeCards = appData.cards.filter(c => !c.completed);
-      document.getElementById('grid-body').innerHTML = CATEGORIES.map((cat, rowIdx) => {
+
+      document.getElementById('grid-body').innerHTML = orderedCats.map((cat, rowIdx) => {
         const rowStripe = rowIdx % 2 === 0 ? 'row-stripe-even' : 'row-stripe-odd';
+        const isFirst = rowIdx === 0;
+        const isLast = rowIdx === orderedCats.length - 1;
+
+        const leftCellHtml = `
+          <div class="w-11 sm:w-12 shrink-0 border-r border-slate-300 bg-slate-100 ${rowStripe} px-0.5 py-1.5 flex flex-col items-center justify-between sticky left-0 z-10">
+            <button
+              type="button"
+              onclick="moveCategoryRow('${cat.id}', -1)"
+              ${isFirst ? 'disabled' : ''}
+              class="px-0.5 py-0 bg-transparent border-0 text-[10px] font-bold ${isFirst ? 'text-slate-300 cursor-default' : 'text-slate-600 hover:text-slate-950 cursor-pointer'} focus:outline-none"
+            >↑</button>
+            <span class="vertical-cat-text text-xs font-bold text-slate-900 select-none my-0.5">${escapeHtml(cat.emoji ? `${cat.emoji} ${cat.name}` : cat.name)}</span>
+            <button
+              type="button"
+              onclick="moveCategoryRow('${cat.id}', 1)"
+              ${isLast ? 'disabled' : ''}
+              class="px-0.5 py-0 bg-transparent border-0 text-[10px] font-bold ${isLast ? 'text-slate-300 cursor-default' : 'text-slate-600 hover:text-slate-950 cursor-pointer'} focus:outline-none"
+            >↓</button>
+          </div>
+        `;
+
         const cellsHtml = appData.dates.map(ymd => {
           const cardsInCell = activeCards
             .filter(c => c.category === cat.id && c.date === ymd)
@@ -1137,7 +1190,7 @@
           `;
         }).join('');
 
-        return `<div class="flex">${cellsHtml}</div>`;
+        return `<div class="flex items-stretch">${leftCellHtml}${cellsHtml}</div>`;
       }).join('');
     }
 
@@ -1453,7 +1506,7 @@
       }
 
       container.innerHTML = doneCards.map(card => {
-        const cat = CATEGORIES.find(c => c.id === card.category);
+        const cat = DEFAULT_CATEGORIES.find(c => c.id === card.category);
         const catLabel = cat ? `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name}` : card.category;
         return `
           <div class="rounded-sm border border-slate-300 bg-[#f7f8fa] p-3 flex flex-col justify-between gap-2.5">
@@ -1496,7 +1549,7 @@
       document.getElementById('revive-note').value = card.note || '';
 
       const sel = document.getElementById('revive-cat');
-      sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      sel.innerHTML = getOrderedCategories().map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
       sel.value = card.category;
 
       document.getElementById('revive-modal').classList.remove('hidden');
@@ -1547,7 +1600,7 @@
 
     function openMeetModal() {
       const sel = document.getElementById('meet-cat');
-      sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${escapeHtml(c.emoji ? `${c.emoji} ${c.name}` : c.name)}</option>`).join('');
+      sel.innerHTML = getOrderedCategories().map(c => `<option value="${c.id}">${escapeHtml(c.emoji ? `${c.emoji} ${c.name}` : c.name)}</option>`).join('');
       sel.value = 'remind-contact';
       document.getElementById('meet-date').value = appData.dates[0] || formatYMD(new Date());
       document.getElementById('meet-title').value = '';
@@ -1597,7 +1650,7 @@
     function openGCalModal(cardId) {
       const card = appData.cards.find(c => c.id === cardId);
       if (!card) return;
-      const cat = CATEGORIES.find(c => c.id === card.category);
+      const cat = DEFAULT_CATEGORIES.find(c => c.id === card.category);
       const catText = cat ? `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name}` : '';
       const prefix = catText ? `[${catText}] ` : '';
 
@@ -1738,6 +1791,7 @@
     Object.assign(window, {
       switchTab,
       addRightDate,
+      moveCategoryRow,
       openMeetModal,
       closeMeetModal,
       handleSaveMeet,
