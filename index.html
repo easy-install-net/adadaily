@@ -50,7 +50,7 @@
     .cell-cards-scroll::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
-    .yellow-highlight {
+    .hl-yellow {
       background: linear-gradient(180deg, rgba(255, 240, 64, 0.25) 0%, #fde047 22%, #facc15 100%);
       color: #0f172a;
       box-decoration-break: clone;
@@ -58,6 +58,33 @@
       padding: 0.02rem 0.24rem;
       border-radius: 2px;
       box-shadow: 0 1px 0 rgba(202, 138, 4, 0.35);
+    }
+    .hl-pink {
+      background: linear-gradient(180deg, rgba(251, 113, 133, 0.22) 0%, #fda4af 22%, #fb7185 100%);
+      color: #4c0519;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+      padding: 0.02rem 0.24rem;
+      border-radius: 2px;
+      box-shadow: 0 1px 0 rgba(225, 29, 72, 0.35);
+    }
+    .hl-sky {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.22) 0%, #7dd3fc 22%, #38bdf8 100%);
+      color: #082f49;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+      padding: 0.02rem 0.24rem;
+      border-radius: 2px;
+      box-shadow: 0 1px 0 rgba(2, 132, 199, 0.35);
+    }
+    .hl-orange {
+      background: linear-gradient(180deg, rgba(251, 146, 60, 0.24) 0%, #fdba74 22%, #fb923c 100%);
+      color: #431407;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+      padding: 0.02rem 0.24rem;
+      border-radius: 2px;
+      box-shadow: 0 1px 0 rgba(234, 88, 12, 0.35);
     }
     .title-box {
       border: 1px solid #94a3b8;
@@ -485,7 +512,15 @@
       { id: 'personal', name: '私人事務', emoji: '🏠' }
     ];
 
-    const CACHE_KEY = 'grid_diary_hk_shared_cache_clean_v1';
+    const HIGHLIGHT_COLORS = ['yellow', 'pink', 'sky', 'orange'];
+    const COLOR_DOT_STYLES = {
+      yellow: 'bg-yellow-300 border-amber-500',
+      pink: 'bg-rose-400 border-rose-600',
+      sky: 'bg-sky-400 border-sky-600',
+      orange: 'bg-orange-400 border-orange-600'
+    };
+
+    const CACHE_KEY = 'grid_diary_hk_shared_cache_clean_v2';
     const SHARED_SPACE_ID = 'main';
     let draggedId = null;
     let dragOverCardId = null;
@@ -547,6 +582,10 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function normalizeColor(raw) {
+      return HIGHLIGHT_COLORS.includes(raw) ? raw : 'yellow';
     }
 
     function normalizeCategoryOrder(orderList) {
@@ -678,6 +717,7 @@
           title: card.title,
           time: card.time || '',
           note: card.note || '',
+          highlightColor: normalizeColor(card.highlightColor),
           completed: Boolean(card.completed),
           addedCalendar: Boolean(card.addedCalendar),
           order: Number(card.order ?? 0),
@@ -875,6 +915,7 @@
                 title: row.title || '',
                 time: row.time || '',
                 note: row.note || '',
+                highlightColor: normalizeColor(row.highlightColor),
                 completed: Boolean(row.completed),
                 addedCalendar: Boolean(row.addedCalendar),
                 order: Number(row.order ?? 0)
@@ -1055,6 +1096,17 @@
       showStatus('已重排');
     }
 
+    function cycleCardColor(cardId) {
+      const card = appData.cards.find(c => c.id === cardId);
+      if (!card) return;
+      const cur = normalizeColor(card.highlightColor);
+      const nextIdx = (HIGHLIGHT_COLORS.indexOf(cur) + 1) % HIGHLIGHT_COLORS.length;
+      card.highlightColor = HIGHLIGHT_COLORS[nextIdx];
+      renderBoard();
+      renderDonePage();
+      persistCard(card);
+    }
+
     function updateDoneBadge() {
       const count = appData.cards.filter(c => c.completed).length;
       document.getElementById('header-done-count').textContent = String(count);
@@ -1146,6 +1198,9 @@
     }
 
     function renderActiveCard(card) {
+      const hlColor = normalizeColor(card.highlightColor);
+      const hlClass = `hl-${hlColor}`;
+      const dotClass = COLOR_DOT_STYLES[hlColor] || COLOR_DOT_STYLES.yellow;
       const timeBadge = card.time
         ? `<span class="font-mono-num px-1.5 py-0.5 rounded-sm bg-yellow-300 text-slate-950 text-[10px] font-bold">${escapeHtml(card.time)}</span>`
         : '';
@@ -1165,12 +1220,18 @@
           class="py-0.5 border-b border-slate-200/80 transition cursor-grab active:cursor-grabbing"
         >
           <div class="flex items-center gap-1">
+            <button
+              type="button"
+              onclick="cycleCardColor('${card.id}')"
+              aria-label="切換重點顏色"
+              class="shrink-0 w-3.5 h-3.5 rounded-full border ${dotClass} cursor-pointer focus:outline-none"
+            ></button>
             <div
               contenteditable="true"
               onblur="handleCardTitleBlur('${card.id}', this.innerText)"
               onkeydown="handleCardTitleKeydown(event, this)"
               class="title-box flex-1 min-w-0 text-xs font-bold text-slate-950 leading-snug"
-            ><span class="yellow-highlight">${escapeHtml(card.title)}</span></div>
+            ><span class="${hlClass}">${escapeHtml(card.title)}</span></div>
             <button
               type="button"
               onclick="removeCard('${card.id}')"
@@ -1225,6 +1286,7 @@
         title,
         time: '',
         note: '',
+        highlightColor: 'yellow',
         completed: false,
         addedCalendar: false,
         order: maxOrder + 1
@@ -1459,6 +1521,7 @@
       container.innerHTML = doneCards.map(card => {
         const cat = DEFAULT_CATEGORIES.find(c => c.id === card.category);
         const catLabel = cat ? `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name}` : card.category;
+        const hlClass = `hl-${normalizeColor(card.highlightColor)}`;
         return `
           <div class="rounded-sm border border-slate-300 bg-[#f7f8fa] p-3 flex flex-col justify-between gap-2.5">
             <div>
@@ -1466,7 +1529,7 @@
                 <span>${escapeHtml(catLabel)}</span>
                 <span>${escapeHtml(card.date)}${card.time ? ' ' + escapeHtml(card.time) : ''}</span>
               </div>
-              <div class="title-box text-sm font-bold text-slate-900 mt-1">${escapeHtml(card.title)}</div>
+              <div class="title-box text-sm font-bold text-slate-900 mt-1"><span class="${hlClass}">${escapeHtml(card.title)}</span></div>
               ${card.note ? `<div class="text-xs text-slate-600 mt-1">${escapeHtml(card.note)}</div>` : ''}
             </div>
 
@@ -1585,6 +1648,7 @@
         title,
         time,
         note,
+        highlightColor: 'yellow',
         completed: false,
         addedCalendar: false,
         order: maxOrder + 1
@@ -1743,6 +1807,7 @@
       switchTab,
       addRightDate,
       moveCategoryRow,
+      cycleCardColor,
       openMeetModal,
       closeMeetModal,
       handleSaveMeet,
