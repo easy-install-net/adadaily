@@ -103,7 +103,6 @@
 </head>
 <body class="min-h-screen flex flex-col bg-white text-slate-900 antialiased selection:bg-yellow-300 selection:text-slate-950">
 
-  <!-- 頂部導覽列：記事簿 / 完成 / 連結 + 約會 + 日期 -->
   <header class="sticky top-0 z-30 bg-white border-b border-slate-300 px-3 sm:px-4 py-2">
     <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
@@ -161,14 +160,11 @@
     </div>
   </header>
 
-  <!-- 輕量狀態列 -->
   <div id="status-bar" class="fixed bottom-3 right-3 z-50 hidden rounded-sm bg-slate-900 text-white px-3 py-1.5 text-xs font-mono-num font-semibold shadow-lg"></div>
 
-  <!-- 分頁 1：記事簿主矩陣（逐列包左類別＋右所有日期，彈性高度有字才放高） -->
   <main id="page-board" class="flex-1 flex flex-col max-w-[1920px] w-full mx-auto p-2.5 sm:p-3">
     <div id="grid-scroller" class="flex-1 rounded-sm border border-slate-300 bg-white overflow-x-auto grid-scroll min-h-[420px]">
       <div class="min-w-max flex flex-col">
-        <!-- 頂層：左日記角＋右各日期日記格 -->
         <div class="h-24 sm:h-28 flex border-b border-slate-300 bg-slate-50">
           <div class="w-11 sm:w-12 shrink-0 border-r border-slate-300 bg-slate-200/80 flex items-center justify-center sticky left-0 z-20">
             <span class="vertical-cat-text text-[11px] font-bold text-slate-800 select-none">📓 日記</span>
@@ -176,13 +172,11 @@
           <div id="top-diary-row" class="flex"></div>
         </div>
 
-        <!-- 下方：按統一類別順序排列，每一列左格＋右各日期格並排 -->
         <div id="grid-body" class="flex-1 flex flex-col divide-y divide-slate-300"></div>
       </div>
     </div>
   </main>
 
-  <!-- 分頁 2：完成列表頁 -->
   <main id="page-done" class="hidden flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5">
     <div class="rounded-sm border border-slate-300 bg-white p-4 sm:p-5 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -197,7 +191,6 @@
     </div>
   </main>
 
-  <!-- 分頁 3：有用連結快捷按鈕頁 -->
   <main id="page-links" class="hidden flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5">
     <div class="rounded-sm border border-slate-300 bg-white p-4 sm:p-5 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -251,7 +244,6 @@
     </div>
   </main>
 
-  <!-- 彈窗 1：+ 約會 -->
   <div id="meet-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -323,7 +315,6 @@
     </div>
   </div>
 
-  <!-- 彈窗 2：+ 日曆 -->
   <div id="gcal-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -407,7 +398,6 @@
     </div>
   </div>
 
-  <!-- 彈窗 3：復活 -->
   <div id="revive-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -495,7 +485,7 @@
       { id: 'personal', name: '私人事務', emoji: '🏠' }
     ];
 
-    const CACHE_KEY = 'grid_diary_hk_shared_cache_v4';
+    const CACHE_KEY = 'grid_diary_hk_shared_cache_clean_v1';
     const SHARED_SPACE_ID = 'main';
     let draggedId = null;
     let dragOverCardId = null;
@@ -585,41 +575,7 @@
         diaries: {
           [today]: ''
         },
-        cards: [
-          {
-            id: 'card-' + Date.now() + '-1',
-            date: today,
-            category: 'make-art',
-            title: '主視覺初稿',
-            time: '',
-            note: '',
-            completed: false,
-            addedCalendar: false,
-            order: 0
-          },
-          {
-            id: 'card-' + Date.now() + '-2',
-            date: today,
-            category: 'remind-contact',
-            title: '覆客校稿進度',
-            time: '15:00',
-            note: '',
-            completed: false,
-            addedCalendar: false,
-            order: 1
-          },
-          {
-            id: 'card-' + Date.now() + '-3',
-            date: addDaysYMD(today, 1),
-            category: 'order-stock',
-            title: '補料落單',
-            time: '',
-            note: '',
-            completed: false,
-            addedCalendar: false,
-            order: 0
-          }
-        ],
+        cards: [],
         links: [
           { id: 'lnk-1', name: 'Google 日曆', url: 'https://calendar.google.com', category: '常用' },
           { id: 'lnk-2', name: 'Google 雲端硬碟', url: 'https://drive.google.com', category: '做文件' },
@@ -831,9 +787,6 @@
         }, { merge: true });
         for (const [ymd, text] of Object.entries(seed.diaries)) {
           await setDoc(getSharedDoc('diaries', ymd), { date: ymd, text, updatedAt: Date.now() }, { merge: true });
-        }
-        for (const card of seed.cards) {
-          await setDoc(getSharedDoc('cards', card.id), { ...card, updatedAt: Date.now() }, { merge: true });
         }
         for (const link of seed.links) {
           await setDoc(getSharedDoc('links', link.id), { ...link, updatedAt: Date.now() }, { merge: true });
