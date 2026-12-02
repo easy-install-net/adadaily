@@ -21,20 +21,17 @@
       font-family: 'IBM Plex Mono', 'Inter', monospace;
       font-variant-numeric: tabular-nums;
     }
-    /* 最左邊類別直欄字 */
     .vertical-cat-text {
       writing-mode: vertical-rl;
       text-orientation: mixed;
       letter-spacing: 0.08em;
     }
-    /* 超淺灰間條底 */
     .row-stripe-even {
       background-color: #ffffff;
     }
     .row-stripe-odd {
       background-color: #f7f8fa;
     }
-    /* 俐落捲軸 */
     .grid-scroll::-webkit-scrollbar {
       height: 10px;
       width: 10px;
@@ -51,7 +48,6 @@
     .grid-scroll::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
-    /* 鮮明搶眼嘅黃色螢光筆／重點底色 */
     .yellow-highlight {
       background: linear-gradient(180deg, rgba(255, 240, 64, 0.25) 0%, #fde047 22%, #facc15 100%);
       color: #0f172a;
@@ -61,7 +57,6 @@
       border-radius: 2px;
       box-shadow: 0 1px 0 rgba(202, 138, 4, 0.35);
     }
-    /* 拖曳狀態 */
     .cell-drop-target {
       background-color: #e0f2fe !important;
       box-shadow: inset 0 0 0 2px #0284c7;
@@ -143,7 +138,6 @@
     <div class="flex-1 rounded-sm border border-slate-300 bg-white overflow-hidden flex min-h-[560px]">
       <!-- 最左邊窄直欄：7 個固定類別 -->
       <div class="w-10 sm:w-11 shrink-0 border-r border-slate-300 bg-slate-100 flex flex-col z-10">
-        <!-- 左上角對應頂層日記列 -->
         <div class="h-24 sm:h-28 border-b border-slate-300 bg-slate-200/80 flex items-center justify-center">
           <span class="vertical-cat-text text-[11px] font-bold text-slate-800 select-none">📓 日記</span>
         </div>
@@ -153,16 +147,14 @@
       <!-- 右側由左至右延伸的日記與格仔區 -->
       <div id="grid-scroller" class="flex-1 overflow-x-auto grid-scroll bg-white">
         <div class="min-w-max flex flex-col">
-          <!-- 頂層：由左至右排列的日期與日記格 -->
           <div id="top-diary-row" class="h-24 sm:h-28 flex border-b border-slate-300 bg-slate-50"></div>
-          <!-- 下方：7 類別 × 日期格仔 -->
           <div id="grid-body" class="flex-1 flex flex-col divide-y divide-slate-300"></div>
         </div>
       </div>
     </div>
   </main>
 
-  <!-- 分頁 2：完成列表頁（可點「復活」揀跟進日期與類別做後續安排） -->
+  <!-- 分頁 2：完成列表頁 -->
   <main id="page-done" class="hidden flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5">
     <div class="rounded-sm border border-slate-300 bg-white p-4 sm:p-5 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -238,19 +230,6 @@
         <h2 class="text-sm font-bold text-slate-950">+ 約會</h2>
         <button type="button" onclick="closeMeetModal()" class="text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-sm px-2 py-0.5 cursor-pointer focus:outline-none">關</button>
       </div>
-      </form>
-
-      <div id="links-buttons-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
-    </div>
-  </main>
-
-  <!-- 彈窗 1：+ 約會 -->
-  <div id="meet-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-        <h2 class="text-sm font-bold text-slate-950">+ 約會</h2>
-        <button type="button" onclick="closeMeetModal()" class="text-xs font-bold text-slate-500 hover:text-slate-900 px-1.5 py-0.5 cursor-pointer">關</button>
-      </div>
 
       <form onsubmit="handleSaveMeet(event)" class="space-y-3">
         <div>
@@ -316,23 +295,12 @@
     </div>
   </div>
 
-  <!-- 彈窗 2：+ 日曆（只為使用者點選嘅嗰張格仔開 Google Calendar 預填連結） -->
+  <!-- 彈窗 2：+ 日曆 -->
   <div id="gcal-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-2">
         <h2 class="text-sm font-bold text-slate-950">+ 日曆</h2>
         <button type="button" onclick="closeGCalModal()" class="text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-sm px-2 py-0.5 cursor-pointer focus:outline-none">關</button>
-      </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 彈窗 2：+ 日曆（只為使用者點選嘅嗰張格仔開 Google Calendar 預填連結） -->
-  <div id="gcal-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-        <h2 class="text-sm font-bold text-slate-950">+ 日曆</h2>
-        <button type="button" onclick="closeGCalModal()" class="text-xs font-bold text-slate-500 hover:text-slate-900 px-1.5 py-0.5 cursor-pointer">關</button>
       </div>
 
       <form onsubmit="handleConfirmGCal(event)" class="space-y-3">
@@ -411,23 +379,12 @@
     </div>
   </div>
 
-  <!-- 彈窗 3：復活（揀跟進日期同類別，放返入記事簿做後續安排） -->
+  <!-- 彈窗 3：復活 -->
   <div id="revive-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-2">
         <h2 class="text-sm font-bold text-slate-950">復活</h2>
         <button type="button" onclick="closeReviveModal()" class="text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-sm px-2 py-0.5 cursor-pointer focus:outline-none">關</button>
-      </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 彈窗 3：復活（揀跟進日期同類別，放返入記事簿做後續安排） -->
-  <div id="revive-modal" class="fixed inset-0 z-50 hidden bg-slate-950/50 flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-sm border border-slate-300 bg-white shadow-xl p-4 space-y-3">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-        <h2 class="text-sm font-bold text-slate-950">復活</h2>
-        <button type="button" onclick="closeReviveModal()" class="text-xs font-bold text-slate-500 hover:text-slate-900 px-1.5 py-0.5 cursor-pointer">關</button>
       </div>
 
       <form onsubmit="handleConfirmRevive(event)" class="space-y-3">
@@ -1111,17 +1068,12 @@
                 ${cardsInCell.map(card => renderActiveCard(card)).join('')}
               </div>
 
-              <div class="pt-0.5 flex items-center gap-1">
-                <button
-                  type="button"
-                  onclick="focusQuickInput('${quickInputId}')"
-                  class="shrink-0 w-6 h-6 rounded-sm bg-yellow-300 hover:bg-yellow-400 text-slate-950 text-xs font-bold flex items-center justify-center transition cursor-pointer focus:outline-none"
-                >+</button>
+              <div class="pt-0.5 flex items-center">
                 <input
                   id="${quickInputId}"
                   type="text"
                   onkeydown="handleQuickCellEnter(event, '${ymd}', '${cat.id}')"
-                  class="flex-1 min-w-0 rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                  class="w-full min-w-0 rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
             </div>
@@ -1267,7 +1219,6 @@
       showStatus('已刪除');
     }
 
-    // 拖曳邏輯（跨日期、跨類別、同格排序、拖入完成區）
     function handleCardDragStart(e, cardId) {
       draggedId = cardId;
       e.dataTransfer.effectAllowed = 'move';
@@ -1371,7 +1322,6 @@
       showStatus(targetYmd);
     }
 
-    // 完成列表頁 + 復活後續安排
     function renderDonePage() {
       updateDoneBadge();
       const doneCards = appData.cards.filter(c => c.completed);
@@ -1473,7 +1423,6 @@
       showStatus('已清空');
     }
 
-    // + 約會彈窗
     function openMeetModal() {
       const sel = document.getElementById('meet-cat');
       sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${escapeHtml(c.emoji ? `${c.emoji} ${c.name}` : c.name)}</option>`).join('');
@@ -1523,7 +1472,6 @@
       showStatus('已記錄');
     }
 
-    // + 日曆彈窗（只針對使用者揀選嗰張格仔開 Google Calendar）
     function openGCalModal(cardId) {
       const card = appData.cards.find(c => c.id === cardId);
       if (!card) return;
@@ -1599,7 +1547,6 @@
       showStatus('已開日曆');
     }
 
-    // 有用連結快捷按鈕頁
     function normalizeHttpUrl(raw) {
       const trimmed = String(raw || '').trim();
       if (!trimmed) return '';
